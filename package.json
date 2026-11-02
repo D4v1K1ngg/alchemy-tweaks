@@ -1,0 +1,15 @@
+{
+  "name": "alchemy-tweaks",
+  "productName": "Alchemy Tweaks",
+  "version": "5.0.0",
+  "description": "Otimizador de Windows para PCs gamer (Electron)",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "extract": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/extract.ps1",
+    "check": "node tools/check.js"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

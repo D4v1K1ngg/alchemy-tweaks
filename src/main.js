@@ -1,0 +1,102 @@
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { execFileSync, spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const engine = require('./engine');
+
+let win;
+let busy = false;
+
+const isAdmin = () => {
+  try { execFileSync('net', ['session'], { stdio: 'ignore' }); return true; } catch { return false; }
+};
+
+// ---- estado (o que ja foi aplicado) e logs, em %APPDATA%\Alchemy Tweaks ----
+const stateFile = () => path.join(app.getPath('userData'), 'applied.json');
+const logDir = () => path.join(app.getPath('userData'), 'logs');
+let logFile;
+
+const readApplied = () => { try { return JSON.parse(fs.readFileSync(stateFile(), 'utf8')); } catch { return {}; } };
+const writeApplied = s => fs.writeFileSync(stateFile(), JSON.stringify(s, null, 2));
+
+function log(level, msg) {
+  const line = `[${new Date().toISOString().replace('T', ' ').slice(0, 19)}] [${level}] ${msg}`;
+  try { fs.appendFileSync(logFile, line + '\n'); } catch {}
+  win?.webContents.send('log', line);
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 980, minHeight: 640,
+    backgroundColor: '#0b0d12', title: 'Alchemy Tweaks',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#0b0d12', symbolColor: '#c9d1e0', height: 40 },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+  });
+  win.setMenuBarVisibility(false);
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+}
+
+app.whenReady().then(() => {
+  fs.mkdirSync(logDir(), { recursive: true });
+  logFile = path.join(logDir(), new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19) + '.log');
+  createWindow();
+  win.webContents.once('did-finish-load', () => {
+    log('INFO', `Sessao iniciada — ${engine.tweaks.length} tweaks, admin=${isAdmin()}`);
+    // captura de tela para testes: ALCHEMY_SHOT=arquivo.png npm start
+    if (process.env.ALCHEMY_SHOT) setTimeout(async () => {
+      await win.webContents.executeJavaScript(process.env.ALCHEMY_SHOT_JS || '0');
+      await new Promise(r => setTimeout(r, 400));
+      fs.writeFileSync(process.env.ALCHEMY_SHOT, (await win.webContents.capturePage()).toPNG());
+      app.quit();
+    }, 1200);
+  });
+});
+app.on('window-all-closed', () => app.quit());
+
+ipcMain.handle('init', () => ({
+  tweaks: engine.tweaks, profiles: engine.profiles, applied: readApplied(), admin: isAdmin(),
+}));
+
+ipcMain.handle('relaunch-admin', () => {
+  const args = app.isPackaged ? [] : [app.getAppPath()];
+  const list = args.map(a => `'${a}'`).join(',');
+  spawn('powershell.exe', ['-NoProfile', '-Command',
+    `Start-Process -Verb RunAs -FilePath '${process.execPath}'${list ? ` -ArgumentList ${list}` : ''}`], { detached: true, stdio: 'ignore' }).unref();
+  app.quit();
+});
+
+ipcMain.handle('open-logs', () => shell.openPath(logDir()));
+
+ipcMain.handle('run', async (_e, { ids, action, restorePoint }) => {
+  if (busy) return { error: 'Ja existe uma execucao em andamento.' };
+  if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
+  busy = true;
+  try {
+    if (action === 'apply' && restorePoint) {
+      log('INFO', 'Criando ponto de restauracao do sistema...');
+      const r = await engine.createRestorePoint();
+      log(r.ok ? 'OK' : 'WARN', r.ok ? 'Ponto de restauracao criado' : `Falha ao criar ponto de restauracao: ${r.out.split('\n')[0]}`);
+    }
+    const applied = readApplied();
+    const verb = action === 'apply' ? 'Aplicado' : 'Revertido';
+    let ok = 0, fail = 0;
+    await engine.run(ids, action, ev => {
+      if (ev.type === 'log') log(ev.level, ev.msg);
+      else if (ev.type === 'out') log('INFO', `  ${ev.msg}`);
+      else {
+        const name = engine.byId.get(ev.id).nome;
+        if (ev.ok) {
+          ok++;
+          if (action === 'apply') applied[ev.id] = Date.now(); else delete applied[ev.id];
+          log('OK', `${verb}: ${ev.id} ${name}`);
+        } else { fail++; log('ERROR', `Falha em ${ev.id} ${name}: ${ev.error}`); }
+        writeApplied(applied);
+        win.webContents.send('progress', { id: ev.id, ok: ev.ok, applied: { ...applied } });
+      }
+    });
+    log(fail ? 'WARN' : 'OK', `Concluido: ${ok} ok, ${fail} falha(s)`);
+    return { ok, fail, applied };
+  } finally { busy = false; }
+});

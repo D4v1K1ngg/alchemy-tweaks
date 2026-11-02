@@ -126,6 +126,7 @@ Pages.tweaks = {
         </div>
       </section></div>`;
     if (params.profile) applyProfile(params.profile, true);
+    if (params.select) { T.sel = new Set(params.select); T.cat = 'all'; T.filter = 'selected'; toast(`${T.sel.size} tweaks de rede selecionados — revise e clique em Aplicar`); }
     renderSide(); renderList(); updateBar();
     const s = $('#tw-search', r); s.value = T.q; s.oninput = e => { T.q = e.target.value; renderList(); };
     $('#btnAll', r).onclick = () => { visible().forEach(t => toggle(t.id, true)); renderList(); updateBar(); };

@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const engine = require('./engine');
 const system = require('./system');
+const netdiag = require('./net');
 
 let win;
 let busy = false;
@@ -105,3 +106,11 @@ ipcMain.handle('run', async (_e, { ids, action, restorePoint }) => {
     return { ok, fail, applied };
   } finally { busy = false; }
 });
+
+// ---- rede (somente leitura) ----
+ipcMain.handle('net:quick', () => netdiag.quick());
+ipcMain.handle('net:bloat', async () => {
+  try { return await netdiag.bufferbloat(ev => win?.webContents.send('net:event', ev)); }
+  catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('net:cancel', () => netdiag.cancel());

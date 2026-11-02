@@ -52,7 +52,7 @@ app.whenReady().then(() => {
     if (process.env.ALCHEMY_SHOT) setTimeout(async () => {
       await win.webContents.executeJavaScript(process.env.ALCHEMY_SHOT_JS || '0');
       await new Promise(r => setTimeout(r, 400));
-      fs.writeFileSync(process.env.ALCHEMY_SHOT, (await win.webContents.capturePage()).toPNG());
+      fs.writeFileSync(process.env.ALCHEMY_SHOT, (await win.webContents.capturePage()).toPNG()); if (process.env.ALCHEMY_SHOT_TITLE) console.log('TITLE:', await win.webContents.executeJavaScript('document.title'));
       app.quit();
     }, Number(process.env.ALCHEMY_SHOT_DELAY || 1200));
   });

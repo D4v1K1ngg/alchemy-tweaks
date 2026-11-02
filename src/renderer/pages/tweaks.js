@@ -23,13 +23,14 @@ function cardFor(t) {
   const [rc, rl] = RISK[t.risk] || ['r-mod', t.risk];
   const c = el('div', 'card' + (T.sel.has(t.id) ? ' sel' : '') + (T.status[t.id] ? ' ' + T.status[t.id] : ''));
   c.dataset.id = t.id;
-  c.innerHTML = `<div class="box"></div><div class="info">
+  c.innerHTML = `<div class="info">
       <div class="row"><span class="name">${esc(t.nome)}</span><span class="badge ${rc}">${rl}</span>${S.applied[t.id] ? '<span class="badge applied">Aplicado</span>' : ''}<span class="id">#${t.id}</span></div>
       <p class="desc">${esc(t.desc)}</p>
       <div class="more"><div><b>Risco:</b> ${esc(t.riskMsg)}</div><div style="margin-top:4px"><b>Benefício:</b> ${esc(t.benefit)}</div></div>
-    </div><button class="expand" title="Detalhes">⌄</button>`;
+    </div><button class="expand" title="Detalhes">⌄</button><span class="switch" role="switch"></span>`;
   c.querySelector('.expand').onclick = e => { e.stopPropagation(); c.classList.toggle('open'); };
   c.onclick = () => { if (T.busy) return; toggle(t.id); c.classList.toggle('sel', T.sel.has(t.id)); updateBar(); };
+  c.querySelector('.switch').setAttribute('aria-checked', T.sel.has(t.id));
   return c;
 }
 
@@ -46,7 +47,7 @@ function renderList() {
 function renderSide() {
   const counts = {}; S.tweaks.forEach(t => (counts[t.cat] = (counts[t.cat] || 0) + 1));
   const nav = (label, n, active, fn) => {
-    const b = el('button', 'sub' + (active ? ' active' : ''), `<span>${esc(label)}</span>${n != null ? `<span class="n">${n}</span>` : ''}`);
+    const b = el('button', 'pill' + (active ? ' active' : ''), `<span>${esc(label)}</span>${n != null ? `<span class="n">${n}</span>` : ''}`);
     b.onclick = fn; return b;
   };
   const cats = $('#tw-cats', root); cats.replaceChildren(nav('Todos', S.tweaks.length, T.cat === 'all', () => { T.cat = 'all'; renderSide(); renderList(); }));
@@ -109,22 +110,18 @@ Pages.tweaks = {
   render(r, params = {}) {
     root = r;
     r.innerHTML = `<div class="tw">
-      <aside class="tw-side">
-        <div class="side-title">Perfis rápidos</div><div id="tw-profiles" class="profiles"></div>
-        <div class="side-title">Categorias</div><div id="tw-cats" class="subs"></div>
-        <div class="side-title">Filtro</div><div id="tw-filters" class="subs"></div>
-      </aside>
-      <section class="tw-main">
-        <div class="page-head"><h1 id="tw-title"></h1>
-          <div class="search"><input id="tw-search" type="search" placeholder="Buscar tweak, risco ou benefício…  (Ctrl+K)" autocomplete="off"></div>
-          <button id="btnAll" class="btn ghost small">Selecionar visíveis</button><button id="btnNone" class="btn ghost small">Limpar</button></div>
-        <div id="tw-list" class="list"></div>
-        <div class="actionbar">
-          <div class="summary"><b id="selCount">0</b> selecionados <span id="selRisk"></span></div>
-          <label class="check"><input type="checkbox" id="chkRestore" checked><span>Criar ponto de restauração</span></label>
-          <button id="btnRevert" class="btn" disabled>Reverter</button><button id="btnApply" class="btn primary" disabled>Aplicar</button>
-        </div>
-      </section></div>`;
+      <div class="page-head"><h1 id="tw-title"></h1>
+        <div class="search"><input id="tw-search" type="search" placeholder="Buscar tweak, risco ou benefício…  (Ctrl+K)" autocomplete="off"></div>
+        <button id="btnAll" class="btn ghost small">Selecionar visíveis</button><button id="btnNone" class="btn ghost small">Limpar</button></div>
+      <div class="tw-bar"><span class="tw-lbl">Perfis</span><div id="tw-profiles" class="profiles"></div></div>
+      <div class="tw-bar"><span class="tw-lbl">Categoria</span><div id="tw-cats" class="pills"></div></div>
+      <div class="tw-bar"><span class="tw-lbl">Filtro</span><div id="tw-filters" class="pills"></div></div>
+      <div id="tw-list" class="list"></div>
+      <div class="actionbar">
+        <div class="summary"><b id="selCount">0</b> selecionados <span id="selRisk"></span></div>
+        <label class="check"><input type="checkbox" id="chkRestore" checked><span>Criar ponto de restauração</span></label>
+        <button id="btnRevert" class="btn" disabled>Reverter</button><button id="btnApply" class="btn primary" disabled>Aplicar</button>
+      </div></div>`;
     if (params.profile) applyProfile(params.profile, true);
     if (params.select) { T.sel = new Set(params.select); T.cat = 'all'; T.filter = 'selected'; toast(`${T.sel.size} tweaks de rede selecionados — revise e clique em Aplicar`); }
     if (params.focus) { T.cat = 'all'; T.filter = 'all'; T.q = ''; }

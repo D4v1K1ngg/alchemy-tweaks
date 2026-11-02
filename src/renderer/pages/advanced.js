@@ -48,7 +48,7 @@ function paint() {
   // MTU
   const ifs = V.ifaces, cur = ifs?.find(i => i.name === V.selIface);
   $('#ad-mtu', root).innerHTML = !ifs ? '<div class="muted-note">Lendo interfaces…</div>' : `
-    <div class="kvrow"><span>Interface</span><select id="ad-if" class="sel">${ifs.map(i => `<option ${i.name === V.selIface ? "selected" : ""}>${esc(i.name)}</option>`).join('')}</select></div>
+    <div class="kvrow"><span>Interface</span><select id="ad-if" class="select">${ifs.map(i => `<option ${i.name === V.selIface ? "selected" : ""}>${esc(i.name)}</option>`).join('')}</select></div>
     <div class="kvrow"><span>MTU atual</span><b>${cur?.mtu ?? '—'}</b></div>
     <div class="kvrow"><span>Melhor MTU medido</span><b>${V.mtuBusy ? 'medindo…' : V.mtuBest?.error ? esc(V.mtuBest.error) : V.mtuBest?.mtu ?? '—'}</b></div>
     <div class="btnrow"><button class="btn small" id="ad-mtu-find" ${V.mtuBusy ? 'disabled' : ''}>Medir (somente leitura)</button>

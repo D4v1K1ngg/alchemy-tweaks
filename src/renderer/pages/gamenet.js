@@ -20,7 +20,7 @@ const GameNet = (() => {
     const games = st.games, cur = games[G.game];
     const custom = G.game === 'Personalizado';
     const v = (id, d) => box.querySelector(id)?.value ?? d;
-    box.innerHTML = `<div class="kvrow"><span>Jogo</span><select id="gn-game" class="sel">${[...Object.keys(games), 'Personalizado'].map(g => `<option ${g === G.game ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
+    box.innerHTML = `<div class="kvrow"><span>Jogo</span><select id="gn-game" class="select">${[...Object.keys(games), 'Personalizado'].map(g => `<option ${g === G.game ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
       <div class="gn-form">
         <label>Nome da regra<input id="gn-name" class="inp" value="${custom ? '' : esc(G.game)}" ${custom ? '' : 'readonly'} maxlength="40"></label>
         <label>Portas TCP<input id="gn-tcp" class="inp" value="${custom ? '' : esc(cur.tcp)}" ${custom ? '' : 'readonly'} placeholder="ex: 443, 27015-27030"></label>

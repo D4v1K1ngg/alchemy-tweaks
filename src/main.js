@@ -183,3 +183,11 @@ ipcMain.handle('adv:ifaces', () => adv.interfaces());
 ipcMain.handle('adv:mtu-best', () => adv.bestMtu());
 ipcMain.handle('adv:mtu-set', (_e, a) => writeOp(`MTU ${a.mtu} aplicado em ${a.name}`, () => adv.mtuBlocks(a.name, a.mtu)));
 ipcMain.handle('adv:mtu-revert', (_e, a) => writeOp(`MTU revertido em ${a.name}`, () => adv.mtuRevertBlocks(a.name)));
+
+// ---- firewall / QoS ----
+const fwmod = require('./firewall');
+ipcMain.handle('fw:status', () => fwmod.status());
+ipcMain.handle('fw:apply', (_e, a) => writeOp(`Firewall: regras criadas para ${a.name}`, () => fwmod.fwBlocks(a.name, a.tcp, a.udp)));
+ipcMain.handle('fw:remove', () => writeOp('Firewall: regras Alchemy_FW_* removidas', () => fwmod.fwRemoveBlocks()));
+ipcMain.handle('qos:apply', (_e, a) => writeOp(`QoS DSCP 46 aplicado a ${a.exe}`, () => fwmod.qosBlocks(a.name, a.exe)));
+ipcMain.handle('qos:remove', () => writeOp('QoS: politicas do Alchemy removidas', () => fwmod.qosRemoveBlocks()));

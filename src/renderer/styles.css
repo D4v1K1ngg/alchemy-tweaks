@@ -176,3 +176,8 @@ h1 { margin: 0; font-size: 20px; font-weight: 600; } h2 { margin: 0 0 8px; } h3 
 .kvrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #ffffff08; font-size: 13px; } .kvrow > span:first-child { color: var(--muted); }
 .btnrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .sel { height: 30px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+
+/* ---------- firewall/qos ---------- */
+.gn-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 10px 0 4px; } .gn-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.inp { height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); color: var(--text); outline: none; } .inp:focus { border-color: var(--gold); } .inp[readonly] { opacity: .75; }
+.gn-state { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); } .gn-state .btn { margin-top: 8px; }

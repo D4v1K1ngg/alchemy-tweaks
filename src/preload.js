@@ -23,6 +23,10 @@ contextBridge.exposeInMainWorld('api', {
     ifaces: () => ipcRenderer.invoke('adv:ifaces'), mtuBest: () => ipcRenderer.invoke('adv:mtu-best'),
     mtuSet: a => ipcRenderer.invoke('adv:mtu-set', a), mtuRevert: a => ipcRenderer.invoke('adv:mtu-revert', a),
   },
+  gamenet: {
+    status: () => ipcRenderer.invoke('fw:status'), fwApply: a => ipcRenderer.invoke('fw:apply', a), fwRemove: () => ipcRenderer.invoke('fw:remove'),
+    qosApply: a => ipcRenderer.invoke('qos:apply', a), qosRemove: () => ipcRenderer.invoke('qos:remove'),
+  },
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),
   onProgress: cb => ipcRenderer.on('progress', (_e, p) => cb(p)),

@@ -65,8 +65,9 @@ Pages.advanced = {
     root = r;
     r.innerHTML = `<div class="nw"><div class="page-head"><h1>Ajustes avançados</h1><span class="sub-note">Cada alteração pede confirmação e guarda o valor original para reverter</span></div>
       <div class="panel"><div class="panel-h"><h3>Por jogo</h3></div><div id="ad-game"></div></div>
-      <div class="panel" style="margin-top:14px"><div class="panel-h"><h3>MTU da rede</h3></div><div id="ad-mtu"></div></div></div>`;
-    paint(); if (!V.ifaces) refreshIfaces(); else paint();
+      <div class="panel" style="margin-top:14px"><div class="panel-h"><h3>MTU da rede</h3></div><div id="ad-mtu"></div></div>
+      <div class="panel" style="margin-top:14px"><div class="panel-h"><h3>Firewall e QoS por jogo</h3></div><div id="ad-gn"></div></div></div>`;
+    GameNet.mount($('#ad-gn', r)); paint(); if (!V.ifaces) refreshIfaces(); else paint();
   },
   destroy() { root = null; },
 };

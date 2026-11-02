@@ -127,7 +127,9 @@ Pages.tweaks = {
       </section></div>`;
     if (params.profile) applyProfile(params.profile, true);
     if (params.select) { T.sel = new Set(params.select); T.cat = 'all'; T.filter = 'selected'; toast(`${T.sel.size} tweaks de rede selecionados — revise e clique em Aplicar`); }
+    if (params.focus) { T.cat = 'all'; T.filter = 'all'; T.q = ''; }
     renderSide(); renderList(); updateBar();
+    if (params.focus) { const c = r.querySelector(`.card[data-id="${params.focus}"]`); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash', 'open'); } }
     const s = $('#tw-search', r); s.value = T.q; s.oninput = e => { T.q = e.target.value; renderList(); };
     $('#btnAll', r).onclick = () => { visible().forEach(t => toggle(t.id, true)); renderList(); updateBar(); };
     $('#btnNone', r).onclick = () => { T.sel.clear(); renderList(); updateBar(); };

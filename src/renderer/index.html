@@ -2,53 +2,29 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alchemy Tweaks</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div class="app">
-  <header class="topbar">
-    <div class="brand"><span class="logo">⚗</span><b>Alchemy</b> Tweaks</div>
-    <div class="search"><input id="search" type="search" placeholder="Buscar tweak, risco ou benefício…  (Ctrl+K)" autocomplete="off"></div>
-    <div class="topbar-spacer"></div>
-  </header>
-
-  <div id="adminBanner" class="banner" hidden>
-    <span>Sem privilégios de administrador — você pode explorar, mas não aplicar tweaks.</span>
-    <button id="btnAdmin" class="btn small">Reiniciar como administrador</button>
+<div class="shell">
+  <nav class="rail">
+    <div class="rail-brand"><div class="mark"></div><div><b>Alchemy</b><span>Tweaks</span></div></div>
+    <div id="nav" class="rail-nav"></div>
+    <div class="rail-foot">
+      <div id="adminChip" class="chip"></div>
+      <button id="btnLogs" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Logs</span></button>
+    </div>
+  </nav>
+  <div class="stage">
+    <div class="dragbar"></div>
+    <div id="adminBanner" class="banner" hidden>
+      <span>Sem privilégios de administrador — você pode explorar, mas não aplicar alterações.</span>
+      <button id="btnAdmin" class="btn small">Reiniciar como administrador</button>
+    </div>
+    <main id="page" class="page"></main>
   </div>
-
-  <div class="body">
-    <nav class="side">
-      <div class="side-title">Perfis rápidos</div>
-      <div id="profiles" class="profiles"></div>
-      <div class="side-title">Categorias</div>
-      <div id="cats" class="cats"></div>
-      <div class="side-title">Filtro</div>
-      <div id="filters" class="filters"></div>
-      <div class="side-foot"><button id="btnLogs" class="btn ghost small">Ver logs</button></div>
-    </nav>
-
-    <main class="main">
-      <div class="main-head">
-        <h1 id="title">Todos os tweaks</h1>
-        <div class="main-actions">
-          <button id="btnAll" class="btn ghost small">Selecionar visíveis</button>
-          <button id="btnNone" class="btn ghost small">Limpar seleção</button>
-        </div>
-      </div>
-      <div id="list" class="list"></div>
-    </main>
-  </div>
-
-  <footer class="actionbar">
-    <div class="summary"><b id="selCount">0</b> selecionados <span id="selRisk"></span></div>
-    <label class="check"><input type="checkbox" id="chkRestore" checked><span>Criar ponto de restauração</span></label>
-    <button id="btnRevert" class="btn" disabled>Reverter</button>
-    <button id="btnApply" class="btn primary" disabled>Aplicar</button>
-  </footer>
 </div>
 
 <aside id="logPanel" class="logpanel" hidden>
@@ -60,8 +36,11 @@
   <h2 id="mTitle"></h2><div id="mBody" class="modal-body"></div>
   <div class="modal-actions"><button id="mCancel" class="btn">Cancelar</button><button id="mOk" class="btn primary">Continuar</button></div>
 </div></div>
-
 <div id="toast" class="toast" hidden></div>
+
+<script src="util.js"></script>
+<script src="pages/home.js"></script>
+<script src="pages/tweaks.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

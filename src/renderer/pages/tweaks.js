@@ -1,0 +1,139 @@
+(() => {
+const CAT_LABEL = { Otimizacao: 'Otimização', Privacidade: 'Privacidade', GPEdit: 'Políticas (GPEdit)', Servicos: 'Serviços', Alchemy: 'Alchemy', Rede: 'Rede', Limpeza: 'Limpeza', Outros: 'Outros' };
+const RISK = { 'ALTO RISCO': ['r-alto', 'Alto risco'], 'EXPERIMENTAL': ['r-exp', 'Experimental'], 'MODERADO': ['r-mod', 'Moderado'], 'BAIXO RISCO': ['r-baixo', 'Baixo risco'] };
+const RISK_ORDER = ['ALTO RISCO', 'EXPERIMENTAL', 'MODERADO', 'BAIXO RISCO'];
+
+// selecao e filtros sobrevivem a troca de pagina
+const T = { cat: 'all', filter: 'all', q: '', sel: new Set(), busy: false, status: {} };
+const byId = id => S.tweaks.find(t => t.id === id);
+let root;
+
+function visible() {
+  const q = T.q.trim().toLowerCase();
+  return S.tweaks.filter(t => {
+    if (T.cat !== 'all' && t.cat !== T.cat) return false;
+    if (T.filter === 'applied' && !S.applied[t.id]) return false;
+    if (T.filter === 'selected' && !T.sel.has(t.id)) return false;
+    if (RISK[T.filter] && t.risk !== T.filter) return false;
+    return !q || `${t.id} ${t.nome} ${t.desc} ${t.risk} ${t.riskMsg} ${t.benefit}`.toLowerCase().includes(q);
+  });
+}
+
+function cardFor(t) {
+  const [rc, rl] = RISK[t.risk] || ['r-mod', t.risk];
+  const c = el('div', 'card' + (T.sel.has(t.id) ? ' sel' : '') + (T.status[t.id] ? ' ' + T.status[t.id] : ''));
+  c.dataset.id = t.id;
+  c.innerHTML = `<div class="box"></div><div class="info">
+      <div class="row"><span class="name">${esc(t.nome)}</span><span class="badge ${rc}">${rl}</span>${S.applied[t.id] ? '<span class="badge applied">Aplicado</span>' : ''}<span class="id">#${t.id}</span></div>
+      <p class="desc">${esc(t.desc)}</p>
+      <div class="more"><div><b>Risco:</b> ${esc(t.riskMsg)}</div><div style="margin-top:4px"><b>Benefício:</b> ${esc(t.benefit)}</div></div>
+    </div><button class="expand" title="Detalhes">⌄</button>`;
+  c.querySelector('.expand').onclick = e => { e.stopPropagation(); c.classList.toggle('open'); };
+  c.onclick = () => { if (T.busy) return; toggle(t.id); c.classList.toggle('sel', T.sel.has(t.id)); updateBar(); };
+  return c;
+}
+
+function toggle(id, on) { (on ?? !T.sel.has(id)) ? T.sel.add(id) : T.sel.delete(id); }
+
+function renderList() {
+  const list = $('#tw-list', root); list.replaceChildren();
+  const items = visible();
+  if (!items.length) list.append(el('div', 'empty', 'Nenhum tweak encontrado.'));
+  items.forEach(t => list.append(cardFor(t)));
+  $('#tw-title', root).textContent = (T.cat === 'all' ? 'Todos os tweaks' : CAT_LABEL[T.cat] || T.cat) + ` · ${items.length}`;
+}
+
+function renderSide() {
+  const counts = {}; S.tweaks.forEach(t => (counts[t.cat] = (counts[t.cat] || 0) + 1));
+  const nav = (label, n, active, fn) => {
+    const b = el('button', 'sub' + (active ? ' active' : ''), `<span>${esc(label)}</span>${n != null ? `<span class="n">${n}</span>` : ''}`);
+    b.onclick = fn; return b;
+  };
+  const cats = $('#tw-cats', root); cats.replaceChildren(nav('Todos', S.tweaks.length, T.cat === 'all', () => { T.cat = 'all'; renderSide(); renderList(); }));
+  Object.keys(counts).forEach(k => cats.append(nav(CAT_LABEL[k] || k, counts[k], T.cat === k, () => { T.cat = k; renderSide(); renderList(); })));
+
+  const f = $('#tw-filters', root); f.replaceChildren();
+  const fb = (key, label) => nav(label, null, T.filter === key, () => { T.filter = key; renderSide(); renderList(); });
+  f.append(fb('all', 'Sem filtro'), fb('applied', 'Aplicados'), fb('selected', 'Selecionados'));
+  RISK_ORDER.forEach(r => f.append(fb(r, RISK[r][1])));
+
+  const p = $('#tw-profiles', root); p.replaceChildren();
+  Object.entries(S.profiles).forEach(([name, ids]) => {
+    const b = el('button', 'profile' + (name === 'Competitivo' ? ' hot' : ''), `<div class="p-name">${esc(name)}</div><div class="p-n">${ids.length} tweaks</div>`);
+    b.onclick = () => applyProfile(name); p.append(b);
+  });
+}
+
+function applyProfile(name, silent) {
+  if (T.busy) return;
+  T.sel = new Set(S.profiles[name]); T.cat = 'all'; T.filter = 'selected';
+  if (root?.isConnected) { renderSide(); renderList(); updateBar(); }
+  if (!silent) toast(`Perfil ${name}: ${T.sel.size} tweaks selecionados — revise e clique em Aplicar`);
+}
+
+function updateBar() {
+  if (!root?.isConnected) return;
+  const n = T.sel.size, counts = {};
+  T.sel.forEach(id => { const r = byId(id)?.risk; counts[r] = (counts[r] || 0) + 1; });
+  $('#selCount', root).textContent = n;
+  $('#selRisk', root).innerHTML = RISK_ORDER.filter(r => counts[r]).map(r => `<span class="badge ${RISK[r][0]}">${counts[r]} ${RISK[r][1].toLowerCase()}</span>`).join(' ');
+  const off = !n || T.busy || !S.admin;
+  $('#btnApply', root).disabled = off; $('#btnRevert', root).disabled = off;
+}
+
+async function run(action) {
+  const ids = [...T.sel].sort((a, b) => a - b);
+  const risky = ids.map(byId).filter(t => t.risk === 'ALTO RISCO' || t.risk === 'EXPERIMENTAL');
+  if (action === 'apply') {
+    const body = `<p>Você vai aplicar <b>${ids.length}</b> tweak(s) no sistema.</p>` + (risky.length
+      ? `<p style="color:var(--r-exp)">Inclui ${risky.length} item(ns) de risco alto/experimental:</p><ul>${risky.map(t => `<li><b>${esc(t.nome)}</b> — ${esc(t.riskMsg)}</li>`).join('')}</ul>` : '')
+      + `<p>Todos podem ser revertidos depois pelo botão <b>Reverter</b>.</p>`;
+    if (!(await confirmModal('Aplicar tweaks?', body, 'Aplicar'))) return;
+  } else if (!(await confirmModal('Reverter tweaks?', `<p>Reverter <b>${ids.length}</b> tweak(s) selecionado(s) aos valores originais.</p>`, 'Reverter'))) return;
+
+  T.busy = true; T.status = {}; document.body.classList.add('busy'); updateBar(); renderList();
+  const res = await window.api.run({ ids, action, restorePoint: action === 'apply' && $('#chkRestore', root)?.checked });
+  T.busy = false; document.body.classList.remove('busy');
+  if (res.error) toast(res.error); else { S.applied = res.applied; toast(`${res.ok} concluído(s)${res.fail ? `, ${res.fail} com falha — veja os logs` : ''}`); }
+  if (root?.isConnected) { renderList(); updateBar(); }
+}
+
+window.api.onProgress(p => {
+  S.applied = p.applied; T.status[p.id] = p.ok ? 'done' : 'fail';
+  const card = root?.isConnected && root.querySelector(`.card[data-id="${p.id}"]`);
+  if (card) card.replaceWith(cardFor(byId(p.id)));
+});
+
+Pages.tweaks = {
+  title: 'Tweaks', icon: 'tweaks',
+  render(r, params = {}) {
+    root = r;
+    r.innerHTML = `<div class="tw">
+      <aside class="tw-side">
+        <div class="side-title">Perfis rápidos</div><div id="tw-profiles" class="profiles"></div>
+        <div class="side-title">Categorias</div><div id="tw-cats" class="subs"></div>
+        <div class="side-title">Filtro</div><div id="tw-filters" class="subs"></div>
+      </aside>
+      <section class="tw-main">
+        <div class="page-head"><h1 id="tw-title"></h1>
+          <div class="search"><input id="tw-search" type="search" placeholder="Buscar tweak, risco ou benefício…  (Ctrl+K)" autocomplete="off"></div>
+          <button id="btnAll" class="btn ghost small">Selecionar visíveis</button><button id="btnNone" class="btn ghost small">Limpar</button></div>
+        <div id="tw-list" class="list"></div>
+        <div class="actionbar">
+          <div class="summary"><b id="selCount">0</b> selecionados <span id="selRisk"></span></div>
+          <label class="check"><input type="checkbox" id="chkRestore" checked><span>Criar ponto de restauração</span></label>
+          <button id="btnRevert" class="btn" disabled>Reverter</button><button id="btnApply" class="btn primary" disabled>Aplicar</button>
+        </div>
+      </section></div>`;
+    if (params.profile) applyProfile(params.profile, true);
+    renderSide(); renderList(); updateBar();
+    const s = $('#tw-search', r); s.value = T.q; s.oninput = e => { T.q = e.target.value; renderList(); };
+    $('#btnAll', r).onclick = () => { visible().forEach(t => toggle(t.id, true)); renderList(); updateBar(); };
+    $('#btnNone', r).onclick = () => { T.sel.clear(); renderList(); updateBar(); };
+    $('#btnApply', r).onclick = () => run('apply');
+    $('#btnRevert', r).onclick = () => run('remove');
+    if (params.profile) toast(`Perfil ${params.profile}: ${T.sel.size} tweaks selecionados — revise e clique em Aplicar`);
+  },
+  focusSearch() { $('#tw-search', root)?.focus(); },
+};
+})();

@@ -3,6 +3,7 @@ const { execFileSync, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const engine = require('./engine');
+const system = require('./system');
 
 let win;
 let busy = false;
@@ -50,14 +51,18 @@ app.whenReady().then(() => {
       await new Promise(r => setTimeout(r, 400));
       fs.writeFileSync(process.env.ALCHEMY_SHOT, (await win.webContents.capturePage()).toPNG());
       app.quit();
-    }, 1200);
+    }, Number(process.env.ALCHEMY_SHOT_DELAY || 1200));
   });
 });
 app.on('window-all-closed', () => app.quit());
 
-ipcMain.handle('init', () => ({
-  tweaks: engine.tweaks, profiles: engine.profiles, applied: readApplied(), admin: isAdmin(),
-}));
+ipcMain.handle('init', () => {
+  setInterval(() => win?.webContents.send('live', system.sample()), 2000);
+  let logs = [];
+  try { logs = fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean); } catch {}
+  return { tweaks: engine.tweaks, profiles: engine.profiles, applied: readApplied(), admin: isAdmin(), version: app.getVersion(), logs };
+});
+ipcMain.handle('sysinfo', () => system.sysinfo());
 
 ipcMain.handle('relaunch-admin', () => {
   const args = app.isPackaged ? [] : [app.getAppPath()];

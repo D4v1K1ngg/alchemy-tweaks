@@ -16,6 +16,13 @@ contextBridge.exposeInMainWorld('api', {
   appsUpdate: opts => ipcRenderer.invoke('apps:update', opts),
   appsCancel: () => ipcRenderer.invoke('apps:cancel'),
   onAppsEvent: cb => ipcRenderer.on('apps:event', (_e, ev) => cb(ev)),
+  adv: {
+    pick: () => ipcRenderer.invoke('adv:pick'),
+    prioStatus: a => ipcRenderer.invoke('adv:prio-status', a), prioSet: a => ipcRenderer.invoke('adv:prio-set', a),
+    cfgStatus: a => ipcRenderer.invoke('adv:cfg-status', a), cfgSet: a => ipcRenderer.invoke('adv:cfg-set', a),
+    ifaces: () => ipcRenderer.invoke('adv:ifaces'), mtuBest: () => ipcRenderer.invoke('adv:mtu-best'),
+    mtuSet: a => ipcRenderer.invoke('adv:mtu-set', a), mtuRevert: a => ipcRenderer.invoke('adv:mtu-revert', a),
+  },
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),
   onProgress: cb => ipcRenderer.on('progress', (_e, p) => cb(p)),

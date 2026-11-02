@@ -149,3 +149,37 @@ ipcMain.handle('apps:update', async (_e, { ids }) => {
   } catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('apps:cancel', () => apps.cancel());
+
+// ---- avancado (prioridade por jogo, CFG, MTU) ----
+const { dialog } = require('electron');
+const adv = require('./advanced');
+
+// executa blocos de escrita com as mesmas guardas dos tweaks (admin, uma execucao por vez, log)
+async function writeOp(label, makeBlocks) {
+  if (busy) return { error: 'Ja existe uma execucao em andamento.' };
+  if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
+  busy = true;
+  try {
+    let res = { ok: false, error: 'sem resultado' };
+    await engine.runBlocks(makeBlocks(), ev => {
+      if (ev.type === 'out') log('INFO', `  ${ev.msg}`);
+      else if (ev.type === 'result') res = { ok: ev.ok, error: ev.error };
+    });
+    log(res.ok ? 'OK' : 'ERROR', res.ok ? label : `${label} — falhou: ${res.error}`);
+    return res;
+  } catch (e) { return { error: e.message }; } finally { busy = false; }
+}
+const safe = fn => async (_e, a) => { try { return await fn(a); } catch (e) { return { error: e.message }; } };
+
+ipcMain.handle('adv:pick', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Selecione o executável do jogo', properties: ['openFile'], filters: [{ name: 'Executável', extensions: ['exe'] }] });
+  return r.canceled ? null : r.filePaths[0];
+});
+ipcMain.handle('adv:prio-status', safe(a => adv.prioStatus(a.exe)));
+ipcMain.handle('adv:prio-set', (_e, a) => writeOp(`Prioridade ${a.value == null ? 'removida' : 'definida'} para ${path.basename(a.exe || '')}`, () => adv.prioBlocks(a.exe, a.value)));
+ipcMain.handle('adv:cfg-status', safe(a => adv.cfgStatus(a.exe)));
+ipcMain.handle('adv:cfg-set', (_e, a) => writeOp(`CFG ${a.disable ? 'desativado' : 'restaurado'} para ${path.basename(a.exe || '')}`, () => adv.cfgBlocks(a.exe, a.disable)));
+ipcMain.handle('adv:ifaces', () => adv.interfaces());
+ipcMain.handle('adv:mtu-best', () => adv.bestMtu());
+ipcMain.handle('adv:mtu-set', (_e, a) => writeOp(`MTU ${a.mtu} aplicado em ${a.name}`, () => adv.mtuBlocks(a.name, a.mtu)));
+ipcMain.handle('adv:mtu-revert', (_e, a) => writeOp(`MTU revertido em ${a.name}`, () => adv.mtuRevertBlocks(a.name)));

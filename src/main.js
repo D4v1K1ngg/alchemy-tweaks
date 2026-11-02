@@ -191,3 +191,18 @@ ipcMain.handle('fw:apply', (_e, a) => writeOp(`Firewall: regras criadas para ${a
 ipcMain.handle('fw:remove', () => writeOp('Firewall: regras Alchemy_FW_* removidas', () => fwmod.fwRemoveBlocks()));
 ipcMain.handle('qos:apply', (_e, a) => writeOp(`QoS DSCP 46 aplicado a ${a.exe}`, () => fwmod.qosBlocks(a.name, a.exe)));
 ipcMain.handle('qos:remove', () => writeOp('QoS: politicas do Alchemy removidas', () => fwmod.qosRemoveBlocks()));
+
+// ---- benchmark ----
+const bench = require('./bench');
+const benchFile = () => path.join(app.getPath('userData'), 'benchmark.json');
+ipcMain.handle('bench:history', () => bench.withDeltas(bench.read(benchFile())));
+ipcMain.handle('bench:run', async (_e, { label }) => {
+  try {
+    log('INFO', 'Benchmark iniciado (≈ 12 s) — evite usar o PC durante a medição');
+    const r = await bench.run(ev => win?.webContents.send('bench:event', ev));
+    const hist = bench.save(benchFile(), label, r, Object.keys(readApplied()).length);
+    log('OK', `Benchmark concluído: CPU ${r.cpu} MB/s, RAM ${r.mem} GB/s, timer ${r.latency.avg} ms`);
+    return { history: bench.withDeltas(hist) };
+  } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('bench:clear', () => { try { fs.unlinkSync(benchFile()); } catch {} return []; });

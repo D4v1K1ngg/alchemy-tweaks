@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('api', {
     status: () => ipcRenderer.invoke('fw:status'), fwApply: a => ipcRenderer.invoke('fw:apply', a), fwRemove: () => ipcRenderer.invoke('fw:remove'),
     qosApply: a => ipcRenderer.invoke('qos:apply', a), qosRemove: () => ipcRenderer.invoke('qos:remove'),
   },
+  bench: { history: () => ipcRenderer.invoke('bench:history'), run: a => ipcRenderer.invoke('bench:run', a), clear: () => ipcRenderer.invoke('bench:clear'),
+    onEvent: cb => ipcRenderer.on('bench:event', (_e, ev) => cb(ev)) },
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),
   onProgress: cb => ipcRenderer.on('progress', (_e, p) => cb(p)),

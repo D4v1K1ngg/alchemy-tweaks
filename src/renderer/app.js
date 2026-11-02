@@ -1,5 +1,6 @@
 // Shell: navegacao, logs, banner de admin e metricas ao vivo.
 let current = null;
+const drawSoon = () => go('network');
 
 go = (name, params) => {
   if (!Pages[name]) return;
@@ -24,7 +25,7 @@ function addLog(line) {
   Object.assign(S, { tweaks: d.tweaks, profiles: d.profiles, applied: d.applied, admin: d.admin, version: d.version });
   S.logs = d.logs || [];
 
-  $('#nav').append(...['home', 'tweaks', 'network', 'usb', 'apps', 'advanced'].map(n => {
+  $('#nav').append(...['home', 'tweaks', 'network', 'usb', 'apps', 'advanced', 'bench'].map(n => {
     const b = el('button', 'nav-item', `${icon(Pages[n].icon)}<span>${Pages[n].title}</span>`);
     b.dataset.page = n; b.onclick = () => go(n); return b;
   }));
@@ -32,6 +33,8 @@ function addLog(line) {
   $('#adminChip').textContent = d.admin ? 'Administrador' : 'Sem administrador';
   $('#adminBanner').hidden = d.admin;
   $('#btnAdmin').onclick = () => window.api.relaunchAdmin();
+  $('#btnTheme').onclick = () => { Theme.toggle(); $('#themeLabel').textContent = Theme.current() === 'light' ? 'Tema escuro' : 'Tema claro'; if (current === 'network') drawSoon(); };
+  $('#themeLabel').textContent = Theme.current() === 'light' ? 'Tema escuro' : 'Tema claro';
   $('#btnLogs').onclick = () => ($('#logPanel').hidden = !$('#logPanel').hidden);
   $('#btnCloseLogs').onclick = () => ($('#logPanel').hidden = true);
   $('#btnOpenLogs').onclick = () => window.api.openLogs();

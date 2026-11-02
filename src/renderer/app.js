@@ -24,7 +24,7 @@ function addLog(line) {
   Object.assign(S, { tweaks: d.tweaks, profiles: d.profiles, applied: d.applied, admin: d.admin, version: d.version });
   S.logs = d.logs || [];
 
-  $('#nav').append(...['home', 'tweaks', 'network', 'usb'].map(n => {
+  $('#nav').append(...['home', 'tweaks', 'network', 'usb', 'apps'].map(n => {
     const b = el('button', 'nav-item', `${icon(Pages[n].icon)}<span>${Pages[n].title}</span>`);
     b.dataset.page = n; b.onclick = () => go(n); return b;
   }));

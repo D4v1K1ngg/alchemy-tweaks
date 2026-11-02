@@ -6,6 +6,7 @@ const engine = require('./engine');
 const system = require('./system');
 const netdiag = require('./net');
 const usb = require('./usb');
+const apps = require('./apps');
 
 let win;
 let busy = false;
@@ -133,3 +134,18 @@ ipcMain.handle('usb:msi', async (_e, { id, enable }) => {
     return res;
   } catch (e) { return { error: e.message }; } finally { busy = false; }
 });
+
+// ---- apps (winget) ----
+ipcMain.handle('apps:scan', () => apps.scan());
+ipcMain.handle('apps:update', async (_e, { ids }) => {
+  if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
+  try {
+    log('INFO', `Atualizando ${ids.length} app(s) via winget…`);
+    const r = await apps.update(ids, ev => {
+      win?.webContents.send('apps:event', ev);
+      if (ev.type === 'done') log(ev.ok ? 'OK' : 'ERROR', `winget ${ev.ok ? 'atualizou' : 'falhou em'} ${ev.id}${ev.ok ? '' : ` (código ${ev.code})`}`);
+    });
+    return r;
+  } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('apps:cancel', () => apps.cancel());

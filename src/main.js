@@ -5,6 +5,7 @@ const path = require('path');
 const engine = require('./engine');
 const system = require('./system');
 const netdiag = require('./net');
+const usb = require('./usb');
 
 let win;
 let busy = false;
@@ -114,3 +115,21 @@ ipcMain.handle('net:bloat', async () => {
   catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('net:cancel', () => netdiag.cancel());
+
+// ---- USB ----
+ipcMain.handle('usb:scan', () => usb.scan());
+ipcMain.handle('usb:msi', async (_e, { id, enable }) => {
+  if (busy) return { error: 'Ja existe uma execucao em andamento.' };
+  if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
+  busy = true;
+  try {
+    const blocks = usb.msiBlocks(id, enable);
+    let res = { ok: false, error: 'sem resultado' };
+    await engine.runBlocks(blocks, ev => {
+      if (ev.type === 'out') log('INFO', `  ${ev.msg}`);
+      else if (ev.type === 'result') res = { ok: ev.ok, error: ev.error };
+    });
+    log(res.ok ? 'OK' : 'ERROR', `MSI ${enable ? 'ativado' : 'revertido'} em ${id.slice(0, 40)}…${res.ok ? ' (reinicie o PC para valer)' : ': ' + res.error}`);
+    return res;
+  } catch (e) { return { error: e.message }; } finally { busy = false; }
+});

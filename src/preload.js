@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('api', {
   netBloat: () => ipcRenderer.invoke('net:bloat'),
   netCancel: () => ipcRenderer.invoke('net:cancel'),
   onNetEvent: cb => ipcRenderer.on('net:event', (_e, ev) => cb(ev)),
+  usbScan: () => ipcRenderer.invoke('usb:scan'),
+  usbMsi: opts => ipcRenderer.invoke('usb:msi', opts),
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),
   onProgress: cb => ipcRenderer.on('progress', (_e, p) => cb(p)),

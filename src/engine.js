@@ -11,6 +11,7 @@ const prelude = fs.readFileSync(path.join(DATA, 'prelude.ps1'), 'utf8').replace(
 const byId = new Map(tweaks.map(t => [t.id, t]));
 
 const BOM = '\uFEFF';
+const NL = '\n';
 const psq = s => `'${String(s).replace(/'/g, "''")}'`;
 
 const runner = `
@@ -26,23 +27,24 @@ function Invoke-One {
 }
 `;
 
+const call = (id, action, body) => `Invoke-One -Id ${psq(id)} -Action ${psq(action)} -Block {${NL}${body}${NL}}`;
+const assemble = calls => BOM + [prelude, runner, ...calls].join(NL);
+
 function buildScript(ids, action) {
   const key = action === 'apply' ? 'apply' : 'remove';
-  const calls = ids.map(id => `Invoke-One -Id ${psq(id)} -Action ${psq(key)} -Block {\n${byId.get(id)[key]}\n}`);
-  return BOM + [prelude, runner, ...calls].join('\n');
+  return assemble(ids.map(id => call(id, key, byId.get(id)[key])));
 }
 
-// Roda uma lista de ids; onEvent recebe {type:'log'|'out'|'result', ...}. Resolve com os resultados.
-function run(ids, action, onEvent) {
-  ids = ids.filter(id => byId.has(id));
-  const file = path.join(os.tmpdir(), `alchemy-${Date.now()}.ps1`);
-  fs.writeFileSync(file, buildScript(ids, action), 'utf8');
+// Executa um script PowerShell ja montado, interpretando as linhas @@RES/@@LOG/@@OUT.
+function execute(scriptText, onEvent) {
+  const file = path.join(os.tmpdir(), `alchemy-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.ps1`);
+  fs.writeFileSync(file, scriptText, 'utf8');
   return new Promise(resolve => {
     const results = [];
     const ps = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true });
     let buf = '';
-    const line = l => {
-      l = l.replace(/\r$/, '');
+    const line = raw => {
+      const l = raw.replace(/\r$/, '');
       if (l.startsWith('@@RES|')) {
         const [, id, act, ok, ...msg] = l.split('|');
         const r = { id, action: act, ok: ok === '1', error: msg.join('|') };
@@ -57,12 +59,21 @@ function run(ids, action, onEvent) {
         onEvent({ type: 'out', msg: l });
       }
     };
-    const feed = d => { buf += d.toString('utf8'); const parts = buf.split('\n'); buf = parts.pop(); parts.forEach(line); };
+    const feed = d => { buf += d.toString('utf8'); const parts = buf.split(NL); buf = parts.pop(); parts.forEach(line); };
     ps.stdout.on('data', feed);
     ps.stderr.on('data', d => onEvent({ type: 'out', msg: d.toString('utf8').trim() }));
     ps.on('close', () => { if (buf) line(buf); fs.unlink(file, () => {}); resolve(results); });
   });
 }
+
+// Roda uma lista de ids de tweaks; onEvent recebe {type:'log'|'out'|'result', ...}. Resolve com os resultados.
+function run(ids, action, onEvent) {
+  return execute(buildScript(ids.filter(id => byId.has(id)), action), onEvent);
+}
+
+// Blocos avulsos (fora da tabela de tweaks): items = [{ id, action, script }]
+const runBlocks = (items, onEvent) => execute(assemble(items.map(i => call(i.id, i.action, i.script))), onEvent);
+const buildBlocks = items => assemble(items.map(i => call(i.id, i.action, i.script)));
 
 function psOneShot(command) {
   return new Promise(resolve => {
@@ -78,4 +89,4 @@ function psOneShot(command) {
 const createRestorePoint = () => psOneShot(
   `Enable-ComputerRestore -Drive 'C:\\' -EA SilentlyContinue; Checkpoint-Computer -Description 'Alchemy Tweaks - Pre-Otimizacao' -RestorePointType MODIFY_SETTINGS -EA Stop`);
 
-module.exports = { tweaks, profiles, byId, run, buildScript, createRestorePoint };
+module.exports = { tweaks, profiles, byId, run, runBlocks, buildBlocks, buildScript, createRestorePoint, psq };

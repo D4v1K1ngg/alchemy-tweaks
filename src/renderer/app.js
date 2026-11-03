@@ -25,7 +25,7 @@ function addLog(line) {
   Object.assign(S, { tweaks: d.tweaks, profiles: d.profiles, applied: d.applied, admin: d.admin, version: d.version });
   S.logs = d.logs || [];
 
-  $('#nav').append(...['home', 'tweaks', 'network', 'usb', 'apps', 'advanced', 'bench', 'docs'].map(n => {
+  $('#nav').append(...['home', 'tweaks', 'network', 'usb', 'apps', 'cleanup', 'advanced', 'bench', 'docs'].map(n => {
     const b = el('button', 'nav-item', `${icon(Pages[n].icon)}<span>${Pages[n].title}</span>`);
     b.dataset.page = n; b.onclick = () => go(n); return b;
   }));
@@ -45,6 +45,7 @@ function addLog(line) {
   S.logs.forEach(l => { const m = l.match(/\] \[(\w+)\]/); $('#logText').append(el('span', m ? 'l-' + m[1] : '', esc(l) + '\n')); });
   window.api.onLog(l => { addLog(l); if (current === 'home') Pages.home.render($('#page .page-in'), {}); });
   window.api.onLive(l => { S.live = l; if (current === 'home') Pages.home.onLive(); });
+  window.api.hk.health().then(h => { S.health = h; if (current === 'home') Pages.home.render($('#page .page-in'), {}); });
   window.api.sysinfo().then(s => { S.sys = s; if (current === 'home') Pages.home.render($('#page .page-in'), {}); });
 
   go(new URLSearchParams(location.search).get('page') || 'home');

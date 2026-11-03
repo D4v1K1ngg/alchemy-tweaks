@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 
 const DATA = path.join(__dirname, '..', 'data');
-const { tweaks, profiles } = JSON.parse(fs.readFileSync(path.join(DATA, 'tweaks.json'), 'utf8').replace(/^\uFEFF/, ''));
+const { tweaks, profiles } = require('./patches').apply(JSON.parse(fs.readFileSync(path.join(DATA, 'tweaks.json'), 'utf8').replace(/^\uFEFF/, '')));
 const prelude = fs.readFileSync(path.join(DATA, 'prelude.ps1'), 'utf8').replace(/^\uFEFF/, '');
 const byId = new Map(tweaks.map(t => [t.id, t]));
 

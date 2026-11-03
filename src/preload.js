@@ -29,6 +29,12 @@ contextBridge.exposeInMainWorld('api', {
   },
   bench: { history: () => ipcRenderer.invoke('bench:history'), run: a => ipcRenderer.invoke('bench:run', a), clear: () => ipcRenderer.invoke('bench:clear'),
     onEvent: cb => ipcRenderer.on('bench:event', (_e, ev) => cb(ev)) },
+  hk: {
+    memStatus: () => ipcRenderer.invoke('hk:mem-status'), memPurge: () => ipcRenderer.invoke('hk:mem-purge'),
+    startupList: () => ipcRenderer.invoke('hk:startup-list'), startupSet: a => ipcRenderer.invoke('hk:startup-set', a),
+    bloatList: () => ipcRenderer.invoke('hk:bloat-list'), bloatRemove: a => ipcRenderer.invoke('hk:bloat-remove', a),
+    health: () => ipcRenderer.invoke('hk:health'),
+  },
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),
   onProgress: cb => ipcRenderer.on('progress', (_e, p) => cb(p)),

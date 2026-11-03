@@ -1,6 +1,7 @@
 (() => {
 const CAT_LABEL = { Otimizacao: 'Otimização', Privacidade: 'Privacidade', GPEdit: 'Políticas (GPEdit)', Servicos: 'Serviços', Alchemy: 'Alchemy', Rede: 'Rede', Limpeza: 'Limpeza', Outros: 'Outros' };
 const RISK = { 'ALTO RISCO': ['r-alto', 'Alto risco'], 'EXPERIMENTAL': ['r-exp', 'Experimental'], 'MODERADO': ['r-mod', 'Moderado'], 'BAIXO RISCO': ['r-baixo', 'Baixo risco'] };
+const EVID = { none: ['ev-none', 'Sem efeito comprovado'], small: ['ev-small', 'Ganho pequeno'], harmful: ['ev-harm', 'Não recomendado'] };
 const RISK_ORDER = ['ALTO RISCO', 'EXPERIMENTAL', 'MODERADO', 'BAIXO RISCO'];
 
 // selecao e filtros sobrevivem a troca de pagina
@@ -15,6 +16,7 @@ function visible() {
     if (T.filter === 'applied' && !S.applied[t.id]) return false;
     if (T.filter === 'selected' && !T.sel.has(t.id)) return false;
     if (RISK[T.filter] && t.risk !== T.filter) return false;
+    if (T.filter.startsWith('ev:') && t.evidence !== T.filter.slice(3)) return false;
     return !q || `${t.id} ${t.nome} ${t.desc} ${t.risk} ${t.riskMsg} ${t.benefit}`.toLowerCase().includes(q);
   });
 }
@@ -24,9 +26,9 @@ function cardFor(t) {
   const c = el('div', 'card' + (T.sel.has(t.id) ? ' sel' : '') + (T.status[t.id] ? ' ' + T.status[t.id] : ''));
   c.dataset.id = t.id;
   c.innerHTML = `<div class="info">
-      <div class="row"><span class="name">${esc(t.nome)}</span><span class="badge ${rc}">${rl}</span>${S.applied[t.id] ? '<span class="badge applied">Aplicado</span>' : ''}<span class="id">#${t.id}</span></div>
+      <div class="row"><span class="name">${esc(t.nome)}</span><span class="badge ${rc}">${rl}</span>${EVID[t.evidence] ? `<span class="badge ${EVID[t.evidence][0]}" title="${esc(t.evidenceNote)}">${EVID[t.evidence][1]}</span>` : ''}${S.applied[t.id] ? '<span class="badge applied">Aplicado</span>' : ''}<span class="id">#${t.id}</span></div>
       <p class="desc">${esc(t.desc)}</p>
-      <div class="more"><div><b>Risco:</b> ${esc(t.riskMsg)}</div><div style="margin-top:4px"><b>Benefício:</b> ${esc(t.benefit)}</div></div>
+      <div class="more"><div><b>Risco:</b> ${esc(t.riskMsg)}</div><div style="margin-top:4px"><b>Benefício:</b> ${esc(t.benefit)}</div>${t.evidenceNote ? `<div style="margin-top:4px"><b>Evidência:</b> ${esc(t.evidenceNote)}</div>` : ''}</div>
     </div><button class="expand" title="Detalhes">⌄</button><span class="switch" role="switch"></span>`;
   c.querySelector('.expand').onclick = e => { e.stopPropagation(); c.classList.toggle('open'); };
   c.onclick = () => { if (T.busy) return; toggle(t.id); c.classList.toggle('sel', T.sel.has(t.id)); updateBar(); };
@@ -57,6 +59,7 @@ function renderSide() {
   const fb = (key, label) => nav(label, null, T.filter === key, () => { T.filter = key; renderSide(); renderList(); });
   f.append(fb('all', 'Sem filtro'), fb('applied', 'Aplicados'), fb('selected', 'Selecionados'));
   RISK_ORDER.forEach(r => f.append(fb(r, RISK[r][1])));
+  f.append(fb('ev:none', 'Sem efeito comprovado'), fb('ev:small', 'Ganho pequeno'), fb('ev:harmful', 'Não recomendados'));
 
   const p = $('#tw-profiles', root); p.replaceChildren();
   Object.entries(S.profiles).forEach(([name, ids]) => {

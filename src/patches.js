@@ -1,0 +1,180 @@
+// Correcoes e acrescimos sobre data/tweaks.json (que e extraido do .ps1 original e pode ser regerado):
+//  - evidencia por tweak (real / small / none / harmful) e ajuste dos perfis para nao conter placebo nem itens perigosos;
+//  - reversoes erradas do original corrigidas (#17, #46, #80, #110);
+//  - tweaks novos (140+), todos com snapshot do valor original.
+const q = s => `'${String(s).replace(/'/g, "''")}'`;
+
+// ---------- evidencia ----------
+const EVIDENCE = {
+  // sem efeito mensuravel no Windows 10/11 (chaves ignoradas, recursos removidos ou nunca documentados)
+  none: ['04', '15', '16', '17', '21', '22', '23', '24', '30', '39', '46', '48', '76', '115'],
+  // funciona, mas o ganho e pequeno ou depende de hardware/jogo
+  small: ['01', '07', '08', '10', '12', '14', '19', '20', '25', '26', '29', '44', '77', '78', '82', '83', '84'],
+  // piora seguranca, diagnostico ou compatibilidade sem ganho que compense
+  harmful: ['28', '80', '81', '88', '106', '109', '110'],
+};
+const EVIDENCE_NOTE = {
+  none: 'Sem efeito mensurável no Windows 10/11: a chave é ignorada, o recurso foi removido ou nunca foi documentado. Fica disponível só por compatibilidade.',
+  small: 'Funciona, mas o ganho costuma ser pequeno ou depende do hardware e do jogo. Meça com o Benchmark antes de manter.',
+  harmful: 'Reduz segurança, diagnóstico ou compatibilidade sem ganho que compense. Não entra em nenhum perfil; só aplique conscientemente.',
+};
+// itens com troca de conforto/funcionalidade: ficam fora dos perfis Agressivo/E-sport/Competitivo (aplicar so manualmente)
+const MANUAL_ONLY = ['10', '27', '34', '99', '100', '102', '103', '107', '108', '113', '119', '120', '121'];
+
+// ---------- geradores ----------
+// valores de registro com snapshot guardado uma unica vez (reaplicar nao perde o original)
+function regTweak(id, vals) {
+  const snap = vals.map((v, i) => `V${i} = Get-RegistryValueSnapshot -Path ${q(v.path)} -Name ${q(v.name)}`).join('\n    ');
+  const apply = `if (-not (Get-TweakRollbackSnapshot ${q(id)})) { Set-TweakRollbackSnapshot ${q(id)} @{\n    ${snap}\n} }
+${vals.map(v => `if (-not (Test-Path -LiteralPath ${q(v.path)})) { New-Item -Path ${q(v.path)} -Force -ErrorAction Stop | Out-Null }
+New-ItemProperty -LiteralPath ${q(v.path)} -Name ${q(v.name)} -Value ${v.type === 'String' ? q(v.data) : v.data} -PropertyType ${v.type} -Force -ErrorAction Stop | Out-Null`).join('\n')}`;
+  const remove = `$snap = Get-TweakRollbackSnapshot ${q(id)}
+if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado.' } else {
+${vals.map((v, i) => `  Restore-RegistryValueSnapshot -Path ${q(v.path)} -Name ${q(v.name)} -Snapshot $snap.V${i}`).join('\n')}
+  Remove-TweakRollbackSnapshot ${q(id)}
+}`;
+  return { apply, remove };
+}
+
+// configuracao do plano de energia ativo (CA e bateria) com snapshot
+function powerTweak(id, sub, setting, value) {
+  const head = `$sub = ${q(sub)}; $set = ${q(setting)}`;
+  const idx = `$o = (powercfg /query $scheme $sub $set) -join [Environment]::NewLine
+$m = [regex]::Matches($o, '0x[0-9a-fA-F]{8}')
+if ($m.Count -lt 2) { throw 'Configuracao nao disponivel neste plano de energia.' }`;
+  const apply = `${head}
+$scheme = Get-ActivePowerSchemeGuid
+${idx}
+if (-not (Get-TweakRollbackSnapshot ${q(id)})) { Set-TweakRollbackSnapshot ${q(id)} @{ Scheme = $scheme; Ac = [Convert]::ToInt32($m[$m.Count-2].Value, 16); Dc = [Convert]::ToInt32($m[$m.Count-1].Value, 16) } }
+powercfg /setacvalueindex $scheme $sub $set ${value}
+powercfg /setdcvalueindex $scheme $sub $set ${value}
+powercfg /setactive $scheme`;
+  const remove = `${head}
+$snap = Get-TweakRollbackSnapshot ${q(id)}
+if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado.' } else {
+  powercfg /setacvalueindex ([string]$snap.Scheme) $sub $set ([int]$snap.Ac)
+  powercfg /setdcvalueindex ([string]$snap.Scheme) $sub $set ([int]$snap.Dc)
+  powercfg /setactive ([string]$snap.Scheme)
+  Remove-TweakRollbackSnapshot ${q(id)}
+}`;
+  return { apply, remove };
+}
+
+const eee = (() => {
+  const list = ['*EEE', 'EEELinkAdvertisement', 'GreenEthernet', 'EnableGreenEthernet', 'AdvancedEEE', 'EnableEEE', 'PowerSavingMode'].map(q).join(',');
+  return {
+    apply: `$kw = @(${list})
+$saved = @()
+foreach ($a in @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up')) {
+  foreach ($p in @(Get-NetAdapterAdvancedProperty -Name $a.Name -ErrorAction SilentlyContinue | Where-Object { $kw -contains $_.RegistryKeyword })) {
+    $saved += @{ N = $a.Name; K = $p.RegistryKeyword; V = [string]$p.RegistryValue[0] }
+  }
+}
+if ($saved.Count -eq 0) { Write-Output 'Nenhuma propriedade EEE/Green Ethernet neste adaptador: nada a fazer.' } else {
+  if (-not (Get-TweakRollbackSnapshot '146')) { Set-TweakRollbackSnapshot '146' @{ Items = $saved } }
+  foreach ($e in $saved) { Set-NetAdapterAdvancedProperty -Name $e.N -RegistryKeyword $e.K -RegistryValue 0 -ErrorAction Stop }
+}`,
+    remove: `$snap = Get-TweakRollbackSnapshot '146'
+if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado.' } else {
+  foreach ($e in @($snap.Items)) { Set-NetAdapterAdvancedProperty -Name ([string]$e.N) -RegistryKeyword ([string]$e.K) -RegistryValue ([string]$e.V) -ErrorAction Stop }
+  Remove-TweakRollbackSnapshot '146'
+}`,
+  };
+})();
+
+// ---------- tweaks novos ----------
+const HKCU = 'HKCU:\\Software\\Microsoft';
+const DG = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard';
+const win = {
+  apply: `$k = 'HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences'; $n = 'DirectXUserGlobalSettings'
+if (-not (Get-TweakRollbackSnapshot '141')) { Set-TweakRollbackSnapshot '141' @{ V = Get-RegistryValueSnapshot -Path $k -Name $n } }
+if (-not (Test-Path -LiteralPath $k)) { New-Item -Path $k -Force -ErrorAction Stop | Out-Null }
+$cur = [string](Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).$n
+$parts = @($cur -split ';' | Where-Object { $_ -and $_ -notmatch '^SwapEffectUpgradeEnable=' })
+$parts += 'SwapEffectUpgradeEnable=1'
+New-ItemProperty -LiteralPath $k -Name $n -Value (($parts -join ';') + ';') -PropertyType String -Force -ErrorAction Stop | Out-Null`,
+  remove: `$snap = Get-TweakRollbackSnapshot '141'
+if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado.' } else {
+  Restore-RegistryValueSnapshot -Path 'HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences' -Name 'DirectXUserGlobalSettings' -Snapshot $snap.V
+  Remove-TweakRollbackSnapshot '141'
+}`,
+};
+
+const NEW_TWEAKS = [
+  { id: '140', cat: 'Otimizacao', nome: 'Ativar Modo de Jogo', desc: 'Liga o Modo de Jogo do Windows (AutoGameModeEnabled / AllowAutoGameMode)',
+    ...regTweak('140', [{ path: `${HKCU}\\GameBar`, name: 'AutoGameModeEnabled', type: 'DWord', data: 1 }, { path: `${HKCU}\\GameBar`, name: 'AllowAutoGameMode', type: 'DWord', data: 1 }]),
+    risk: 'BAIXO RISCO', riskMsg: 'Só liga um recurso nativo: o Windows reduz tarefas de segundo plano e atualizações de driver enquanto um jogo está em foco.',
+    benefit: 'Menos interrupções do Windows durante o jogo. Ganho pequeno, mas gratuito e seguro.', evidence: 'real' },
+  { id: '141', cat: 'Otimizacao', nome: 'Otimizações para jogos em janela', desc: 'SwapEffectUpgradeEnable=1: usa o modo de apresentação moderno em jogos DX10/11 em janela',
+    ...win, risk: 'BAIXO RISCO', riskMsg: 'Preserva as outras preferências gráficas já gravadas e só acrescenta uma opção. Alguns jogos antigos podem exibir artefatos em janela.',
+    benefit: 'Reduz latência e melhora VRR em jogos em janela ou tela cheia sem bordas.', evidence: 'real' },
+  { id: '142', cat: 'Otimizacao', nome: 'Desativar VBS / Integridade de Memória', desc: 'Desliga a virtualização de segurança (VBS) e o HVCI no registro; requer reiniciar',
+    ...regTweak('142', [{ path: `${DG}\\Scenarios\\HypervisorEnforcedCodeIntegrity`, name: 'Enabled', type: 'DWord', data: 0 }, { path: DG, name: 'EnableVirtualizationBasedSecurity', type: 'DWord', data: 0 }]),
+    risk: 'ALTO RISCO', riskMsg: 'Reduz a proteção do kernel contra drivers maliciosos e exploits. Só faça em PC de jogos sem dados sensíveis e com drivers de fontes confiáveis. Requer reiniciar.',
+    benefit: 'Em jogos o custo do VBS costuma ser de 2 a 5% de FPS; no Windows 11 recente ele já pode estar desligado.', evidence: 'real' },
+  { id: '143', cat: 'Rede', nome: 'Delivery Optimization sem upload P2P', desc: 'DODownloadMode=0: atualizações só via HTTP, sem enviar dados a outros PCs',
+    ...regTweak('143', [{ path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization', name: 'DODownloadMode', type: 'DWord', data: 0 }]),
+    risk: 'BAIXO RISCO', riskMsg: 'As atualizações continuam sendo baixadas normalmente da Microsoft; só deixa de compartilhar partes delas com outros PCs.',
+    benefit: 'Impede o Windows de usar sua banda de upload e disco em segundo plano (ajuda a evitar picos de ping).', evidence: 'real' },
+  { id: '144', cat: 'Otimizacao', nome: 'Desativar suspensão seletiva de USB', desc: 'Impede o Windows de pôr portas USB em economia de energia (mouse/teclado acordam sem atraso)',
+    ...powerTweak('144', '2a737441-1930-4402-8d77-b2bebba308a3', '48e6b7a6-50f5-4782-a5d4-53bb8f07e226', 0),
+    risk: 'BAIXO RISCO', riskMsg: 'Em notebooks pode gastar um pouco mais de bateria. Em desktops não há desvantagem relevante.', benefit: 'Evita atraso ao mexer em periféricos USB depois de um período parado.', evidence: 'real' },
+  { id: '145', cat: 'Otimizacao', nome: 'Desativar ASPM do PCIe', desc: 'Link State Power Management = Desligado: GPU e NVMe não entram em economia de energia do barramento',
+    ...powerTweak('145', '501a4d13-42af-4429-9fd1-a8218c268e20', 'ee12f906-d277-404b-b6da-e5fa1a576df5', 0),
+    risk: 'MODERADO', riskMsg: 'Aumenta um pouco o consumo ocioso. Em notebooks reduz a autonomia; em desktops o efeito é pequeno.', benefit: 'Evita micro-atrasos da GPU e do SSD ao sair da economia de energia do PCIe.', evidence: 'small' },
+  { id: '146', cat: 'Rede', nome: 'Desativar Energy-Efficient Ethernet', desc: 'Desliga EEE/Green Ethernet nos adaptadores ativos (reconecta a placa por alguns segundos)',
+    ...eee, risk: 'BAIXO RISCO', riskMsg: 'A placa de rede reinicia ao aplicar (queda curta de conexão). O consumo da placa sobe levemente.',
+    benefit: 'Remove microcortes e picos de ping causados pela placa entrar e sair do modo de economia.', evidence: 'real' },
+];
+
+// ---------- aplicacao ----------
+function apply({ tweaks, profiles }) {
+  const byId = new Map(tweaks.map(t => [t.id, t]));
+  const ev = {};
+  for (const [lvl, ids] of Object.entries(EVIDENCE)) ids.forEach(id => (ev[id] = lvl));
+
+  // reversoes do original que deixavam o sistema pior do que antes
+  const fix = (id, patch) => Object.assign(byId.get(id), patch);
+  fix('17', { remove: 'netsh int tcp set global autotuninglevel=normal\nnetsh int tcp set global chimney=disabled' });
+  fix('46', { remove: 'netsh int tcp set global autotuninglevel=normal\nnetsh int tcp set global chimney=disabled' });
+  fix('80', {
+    nome: 'MTU 1500 (só se a rede suportar)',
+    desc: 'Força MTU 1500 nos adaptadores ativos, mas só depois de confirmar que a rede deixa passar pacotes de 1500 bytes',
+    riskMsg: 'Forçar 1500 em rede que exige menos (PPPoE, VPN: 1492, 1480…) causa perda de pacotes e páginas abrindo pela metade. Este tweak agora mede antes e recusa se não passar; para o valor ideal use Avançado › MTU.',
+    apply: `$saved = @()
+foreach ($a in @(Get-NetAdapter | Where-Object Status -eq 'Up')) { $saved += @{ N = $a.Name; Mtu = [int](Get-NetIPInterface -InterfaceAlias $a.Name -AddressFamily IPv4).NlMtu } }
+$ping = (& ping.exe -n 1 -w 1500 -f -l 1472 1.1.1.1) -join ' '
+if ($ping -match '(?i)fragment' -or $ping -notmatch '(?i)(tempo|time)\\s*[=<]') { throw 'MTU 1500 nao passa na sua rede (pacotes fragmentariam). Use Avancado > MTU para medir o valor correto.' }
+if (-not (Get-TweakRollbackSnapshot '80')) { Set-TweakRollbackSnapshot '80' @{ Items = $saved } }
+foreach ($e in $saved) { netsh interface ipv4 set subinterface $e.N mtu=1500 store=persistent }`,
+    remove: `$snap = Get-TweakRollbackSnapshot '80'
+if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado.' } else {
+  foreach ($e in @($snap.Items)) { netsh interface ipv4 set subinterface ([string]$e.N) mtu=([int]$e.Mtu) store=persistent }
+  Remove-TweakRollbackSnapshot '80'
+}`,
+  });
+  // UAC: restaura o padrao real do Windows (5) e guarda snapshot
+  Object.assign(byId.get('110'), regTweak('110', [{ path: 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', name: 'ConsentPromptBehaviorAdmin', type: 'DWord', data: 0 }]));
+
+  // evidencia + notas
+  for (const t of tweaks) {
+    t.evidence = ev[t.id] || t.evidence || 'real';
+    t.evidenceNote = EVIDENCE_NOTE[t.evidence] || '';
+    if (t.evidence === 'harmful' && t.risk !== 'ALTO RISCO') t.risk = 'ALTO RISCO';
+  }
+
+  // novos tweaks
+  for (const n of NEW_TWEAKS) { tweaks.push({ ...n, evidenceNote: EVIDENCE_NOTE[n.evidence] || '' }); }
+
+  // perfis: nada de placebo/perigoso; itens de troca de conforto so manualmente
+  const drop = new Set([...EVIDENCE.none, ...EVIDENCE.harmful, ...MANUAL_ONLY]);
+  const out = {};
+  for (const [name, ids] of Object.entries(profiles)) out[name] = ids.filter(id => name === 'Leve' ? !EVIDENCE.none.includes(id) && !EVIDENCE.harmful.includes(id) : !drop.has(id));
+  const add = (name, ids) => ids.forEach(id => !out[name].includes(id) && out[name].push(id));
+  add('Leve', ['140']); add('Agressivo', ['140', '141', '143']);
+  add('E-sport', ['140', '141', '143', '144', '146']); add('Competitivo', ['140', '141', '143', '144', '145', '146']);
+  for (const k of Object.keys(out)) out[k].sort((a, b) => a - b);
+  return { tweaks, profiles: out };
+}
+
+module.exports = { apply, EVIDENCE, NEW_TWEAKS, regTweak, powerTweak };

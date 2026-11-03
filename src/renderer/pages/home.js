@@ -59,6 +59,11 @@ function render(r) {
       <div class="panel stat"><div class="stat-ico">${icon('home')}</div><div style="flex:1"><div class="k">Disco ${esc(sys?.diskLetter || 'C:')}</div><div class="v">${sys ? `${fmtBytes(sys.diskFree)} livres` : '…'}</div>${sys ? bar(100 - sys.diskFree / sys.diskTotal * 100, 'var(--gold)') : ''}<div class="s">${sys ? `de ${fmtBytes(sys.diskTotal)} · ${esc(sys.diskType || '')}` : ''}</div></div></div>
     </section>
 
+    <section class="panel">
+      <div class="panel-h"><h3>Verificações rápidas</h3><span>${S.health ? `${S.health.filter(c => c.status === 'warn').length} alerta(s)` : 'lendo…'}</span></div>
+      <div class="health">${(S.health || []).map(c => `<div class="hc ${c.status}"><i></i><div><b>${esc(c.title)}</b><span>${esc(c.text)}</span></div>${c.tweak ? `<button class="link" data-tw="${c.tweak}">ver tweak</button>` : ''}</div>`).join('') || '<div class="muted-note">Verificando o sistema…</div>'}</div>
+    </section>
+
     <section class="grid2">
       <div class="panel">
         <div class="panel-h"><h3>Perfis rápidos</h3><span>aplicados / total</span></div>
@@ -88,6 +93,7 @@ function render(r) {
 
   $('#h-opt', r).onclick = () => go('tweaks', { profile: 'Agressivo' });
   $('#h-all', r).onclick = () => go('tweaks');
+  r.querySelectorAll('[data-tw]').forEach(b => (b.onclick = () => go('tweaks', { focus: b.dataset.tw })));
   $('#h-logs', r).onclick = () => ($('#logPanel').hidden = false);
   r.querySelectorAll('.prof-row').forEach(b => (b.onclick = () => go('tweaks', { profile: b.dataset.p })));
   live();

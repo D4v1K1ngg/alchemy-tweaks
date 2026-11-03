@@ -2,13 +2,16 @@
 
 Otimizador de Windows para PCs gamer: 139 tweaks com risco explícito e reversão por snapshot, diagnóstico de rede,
 scan de USB, atualização de apps via winget, ajustes avançados por jogo (prioridade, CFG, MTU, firewall, QoS),
-benchmark antes/depois, documentação dos comandos de cada tweak e tema claro/escuro.
+benchmark antes/depois, limpeza de memória/inicialização/apps, verificações de saúde, documentação dos comandos
+de cada tweak e tema claro/escuro. Cada tweak tem selo de evidência (sem efeito comprovado / ganho pequeno / não recomendado);
+os perfis só contêm tweaks com efeito real e sem perda de segurança.
 
 ```
 npm install
 npm start          # precisa de administrador para aplicar alterações (o app oferece reiniciar elevado)
 npm test           # sintaxe dos 139 tweaks + winget + avançado + firewall/QoS (nada é escrito no sistema)
 ELECTRON_RUN_AS_NODE=1 node tools/test-bench.js   # roda o benchmark real (~8 s)
+node tools/test-roundtrip.js 140 141 143 144      # APLICA e REVERTE de verdade e confere que o estado voltou (admin; use em PC de teste)
 ```
 
 ## Estrutura
@@ -16,6 +19,8 @@ ELECTRON_RUN_AS_NODE=1 node tools/test-bench.js   # roda o benchmark real (~8 s)
 |---|---|
 | `src/main.js` | processo principal: janela, IPC, logs, estado dos tweaks aplicados |
 | `src/engine.js` | monta/roda scripts PowerShell (prelude de snapshot + blocos Apply/Remove) |
+| `src/patches.js` | correções e tweaks novos sobre o `tweaks.json` (evidência, perfis, reversões, #140+) |
+| `src/housekeeping.js` | memória standby, inicialização, apps pré-instalados e verificações de saúde |
 | `src/net.js` `usb.js` `apps.js` `advanced.js` `firewall.js` `bench.js` `system.js` | rede, USB, winget, ajustes avançados, firewall/QoS, benchmark e hardware |
 | `src/renderer/` | interface (páginas em `pages/`) |
 | `data/tweaks.json` | os 139 tweaks extraídos do `.ps1` original (`npm run extract` regera) |

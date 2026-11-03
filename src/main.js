@@ -29,6 +29,18 @@ function log(level, msg) {
   win?.webContents.send('log', line);
 }
 
+
+// copia de seguranca do estado de reversao antes de qualquer escrita (guarda as 10 mais recentes)
+function backupState() {
+  try {
+    const src = path.join(process.env.ProgramData || 'C:\ProgramData', 'AlchemyTweaks', 'state', 'rollback-state.json');
+    if (!fs.existsSync(src)) return;
+    const dir = path.join(app.getPath('userData'), 'backups'); fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(src, path.join(dir, `rollback-${new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)}.json`));
+    fs.readdirSync(dir).sort().slice(0, -10).forEach(f => fs.unlinkSync(path.join(dir, f)));
+  } catch (e) { log('WARN', `Backup do estado de reversao falhou: ${e.message}`); }
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 980, minHeight: 640,
@@ -81,6 +93,7 @@ ipcMain.handle('run', async (_e, { ids, action, restorePoint }) => {
   if (busy) return { error: 'Ja existe uma execucao em andamento.' };
   if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
   busy = true;
+  backupState();
   try {
     if (action === 'apply' && restorePoint) {
       log('INFO', 'Criando ponto de restauracao do sistema...');
@@ -159,6 +172,7 @@ async function writeOp(label, makeBlocks) {
   if (busy) return { error: 'Ja existe uma execucao em andamento.' };
   if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
   busy = true;
+  backupState();
   try {
     let res = { ok: false, error: 'sem resultado' };
     await engine.runBlocks(makeBlocks(), ev => {
@@ -206,3 +220,24 @@ ipcMain.handle('bench:run', async (_e, { label }) => {
   } catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('bench:clear', () => { try { fs.unlinkSync(benchFile()); } catch {} return []; });
+
+// ---- manutencao: memoria, inicializacao, apps pre-instalados, saude ----
+const hk = require('./housekeeping');
+ipcMain.handle('hk:mem-status', () => hk.memStatus());
+ipcMain.handle('hk:mem-purge', () => writeOp('Memoria em standby liberada', () => hk.memPurgeBlocks()));
+ipcMain.handle('hk:startup-list', () => hk.startupList());
+ipcMain.handle('hk:startup-set', (_e, a) => writeOp(`Inicializacao: ${a.id.split('|').pop()} ${a.enable ? 'ativado' : 'desativado'}`, () => hk.startupBlocks(a.id, a.enable)));
+ipcMain.handle('hk:bloat-list', () => hk.bloatList());
+ipcMain.handle('hk:bloat-remove', async (_e, a) => {
+  if (busy) return { error: 'Ja existe uma execucao em andamento.' };
+  if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
+  busy = true;
+  try {
+    let ok = 0, fail = 0;
+    await engine.runBlocks(hk.bloatBlocks(a.full), ev => {
+      if (ev.type === 'result') { ev.ok ? ok++ : fail++; log(ev.ok ? 'OK' : 'ERROR', `App ${ev.ok ? 'removido' : 'nao removido'}: ${ev.id.replace('appx:', '')}${ev.ok ? '' : ' — ' + ev.error}`); }
+    });
+    return { ok, fail };
+  } catch (e) { return { error: e.message }; } finally { busy = false; }
+});
+ipcMain.handle('hk:health', () => hk.health());

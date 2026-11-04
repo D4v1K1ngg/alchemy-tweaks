@@ -21,6 +21,7 @@ node tools/test-roundtrip.js 140 141 143 144      # APLICA e REVERTE de verdade 
 | `src/engine.js` | monta/roda scripts PowerShell (prelude de snapshot + blocos Apply/Remove) |
 | `src/patches.js` | correções e tweaks novos sobre o `tweaks.json` (evidência, perfis, reversões, #140+) |
 | `src/diagnostics.js` | diagnóstico geral somente leitura: disco, estabilidade, drivers/vídeo, Windows, processos, segurança, rede → achados + nota por área |
+| `src/recommend.js` | tweaks recomendados por hardware (notebook/desktop, HDD/SSD, RAM, GPU, Windows 10/11, Wi‑Fi) e por achado, com o motivo de cada um |
 | `src/housekeeping.js` | memória standby, inicialização, apps pré-instalados e verificações de saúde |
 | `src/net.js` `usb.js` `apps.js` `advanced.js` `firewall.js` `bench.js` `system.js` | rede, USB, winget, ajustes avançados, firewall/QoS, benchmark e hardware |
 | `src/renderer/` | interface (páginas em `pages/`) |

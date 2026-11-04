@@ -18,5 +18,13 @@ assert.strictEqual(d.score([]).overall, 100);
   }
   assert(r.areas.length >= 6, 'poucas areas com dados: ' + r.areas.map(a => a.id));
   assert(d.markdown(r).includes('Nota geral'));
+  const h = d.html(r); assert(h.includes('<!doctype html>') && h.includes(String(r.overall)) && h.includes('Tweaks recomendados'), 'relatorio html');
+  assert(r.recommendation && r.recommendation.ids.length > 20 && r.recommendation.ids.every(id => eng.byId.has(id)), 'recomendacao');
+  assert(r.machine.ramGB > 0 && r.machine.build > 0 && r.machine.sysMedia, 'contexto da maquina: ' + JSON.stringify(r.machine));
+  // comparacao entre analises: resolvido x novo
+  const bad = r.findings.find(f => f.sev === 'warn' || f.sev === 'critical');
+  const ch = d.diff([['antigo.resolvido', 'warn', 'Problema antigo'], ...(bad ? [] : [])], r.findings);
+  assert(ch.resolved.some(x => x.id === 'antigo.resolvido') && Array.isArray(ch.added), 'diff');
+  assert(d.diff(undefined, r.findings) === null);
   console.log('OK', r.areas.map(a => `${a.name} ${a.score}`).join(' · '));
 })().catch(e => { console.error('FALHOU:', e.message); process.exit(1); });

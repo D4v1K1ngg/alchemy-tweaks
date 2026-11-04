@@ -283,3 +283,10 @@ h1 { margin: 0; font-size: 20px; font-weight: 600; } h2 { margin: 0 0 8px; } h3 
 .dg-f.critical { border-left-color: var(--r-alto); } .dg-f.warn { border-left-color: var(--r-exp); } .dg-f.info { border-left-color: var(--cyan); } .dg-f.ok { border-left-color: var(--r-baixo); }
 .dg-fh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .dg-fh .cat { margin-left: auto; font-size: 11px; color: var(--muted); }
 .dg-f p { margin: 6px 0 0; font-size: 13px; color: var(--muted); } .dg-f p.imp, .dg-f p.how { color: #b4bdd0; } [data-theme="light"] .dg-f p.imp, [data-theme="light"] .dg-f p.how { color: #3b465c; } .dg-f .btnrow { margin-top: 8px; } .dg-f .btnrow:empty { display: none; }
+
+/* ---------- diagnostico fase 2 ---------- */
+.dg-changes, .dg-rec { margin-top: 14px; } .dg-changes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.dg-changes li { font-size: 13px; padding-left: 20px; position: relative; } .dg-changes li::before { position: absolute; left: 0; font-weight: 700; } .dg-changes li.res::before { content: "✓"; color: var(--r-baixo); } .dg-changes li.new::before { content: "!"; color: var(--r-exp); }
+.spark { flex: none; }
+.dg-rec h4 { margin: 0 0 6px; font-size: 12px; color: var(--gold-2); text-transform: uppercase; letter-spacing: 1px; }
+.rec-l { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; max-height: 280px; overflow-y: auto; } .rec-l li { font-size: 12.5px; } .rec-l b { display: block; } .rec-l span { color: var(--muted); }

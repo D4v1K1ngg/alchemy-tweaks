@@ -2,7 +2,7 @@
 const SEV = { critical: ['Crítico', 'r-alto'], warn: ['Alerta', 'r-exp'], info: ['Info', 'applied'], ok: ['OK', 'r-baixo'] };
 const AREA_ICON = { perf: '⚡', disk: '💾', stab: '🛡', drv: '🖥', win: '🪟', proc: '📊', sec: '🔒', net: '🌐' };
 const AREA_NAME = { perf: 'Desempenho', disk: 'Armazenamento', stab: 'Estabilidade', drv: 'Drivers e vídeo', win: 'Windows', proc: 'Processos', sec: 'Segurança', net: 'Rede' };
-const D = { res: null, prev: null, running: false, done: {}, machine: null, filter: 'issues', area: 'all', error: null };
+const D = { res: null, prev: null, changes: null, hist: [], showRec: false, running: false, done: {}, machine: null, filter: 'issues', area: 'all', error: null };
 let root;
 
 const scoreColor = s => (s >= 85 ? 'var(--r-baixo)' : s >= 65 ? 'var(--r-mod)' : s >= 40 ? 'var(--r-exp)' : 'var(--r-alto)');
@@ -15,6 +15,30 @@ function fixButton(f) {
   if (x.type === 'nav') return `<button class="btn small" data-fix="nav:${esc(x.page)}">Abrir</button>`;
   if (x.type === 'open') return `<button class="btn small" data-fix="open:${esc(x.uri)}">Abrir configurações</button>`;
   return '';
+}
+
+
+function spark(h) {
+  if (!h || h.length < 2) return '';
+  const w = 140, ht = 36, xs = h.map((e, i) => (i / (h.length - 1)) * (w - 6) + 3), ys = h.map(e => ht - 4 - (e.overall / 100) * (ht - 8));
+  return `<svg class="spark" width="${w}" height="${ht}" viewBox="0 0 ${w} ${ht}"><polyline fill="none" stroke="var(--gold)" stroke-width="2" points="${xs.map((x, i) => `${x.toFixed(1)},${ys[i].toFixed(1)}`).join(' ')}"/>${xs.map((x, i) => `<circle cx="${x.toFixed(1)}" cy="${ys[i].toFixed(1)}" r="2.5" fill="var(--gold)"/>`).join('')}</svg>`;
+}
+
+function changesPanel(r) {
+  const c = D.changes, h = D.hist;
+  if (!c && (!h || h.length < 2)) return '';
+  const li = (a, cls) => a.map(x => `<li class="${cls}">${esc(x.title)}</li>`).join('');
+  return `<div class="panel dg-changes"><div class="panel-h"><h3>Desde a análise anterior</h3>${spark(h)}</div>
+    ${c && (c.resolved.length || c.added.length) ? `<ul>${li(c.resolved, 'res')}${li(c.added, 'new')}</ul>` : '<div class="muted-note">Nenhuma mudança nos pontos de atenção.</div>'}</div>`;
+}
+
+function recPanel(r) {
+  const rc = r.recommendation; if (!rc) return '';
+  return `<div class="panel dg-rec"><div class="panel-h"><div><h3>Tweaks recomendados para este PC</h3><div class="s">${esc(rc.notes.join(' '))}</div></div>
+      <button class="btn primary small" id="dg-rec-go">Revisar ${rc.ids.length} tweaks recomendados</button></div>
+    <button class="link" id="dg-rec-toggle">${D.showRec ? 'ocultar detalhes' : `ver por que cada tweak entrou ou ficou de fora (${rc.exclude.length} removidos)`}</button>
+    ${D.showRec ? `<div class="grid2" style="margin-top:10px"><div><h4>Incluídos</h4><ul class="rec-l">${rc.include.map(i => `<li><b>#${esc(i.id)} ${esc(i.nome)}</b><span>${esc(i.why)}</span></li>`).join('')}</ul></div>
+      <div><h4>Ficaram de fora para o seu hardware</h4><ul class="rec-l">${rc.exclude.length ? rc.exclude.map(i => `<li><b>#${esc(i.id)} ${esc(i.nome || '')}</b><span>${esc(i.why)}</span></li>`).join('') : '<li><span>Nenhum.</span></li>'}</ul></div></div>` : ''}</div>`;
 }
 
 function paint() {
@@ -49,6 +73,7 @@ function paint() {
           ${fixes.length ? `<button class="btn primary small" id="dg-fixall">Revisar correções (${fixes.length})</button>` : ''}</div></div>
       <div class="dg-areas">${r.areas.map(a => `<button class="dg-area ${D.area === a.id ? 'active' : ''}" data-area="${a.id}"><div class="dg-ico">${AREA_ICON[a.id]}</div><div><b>${esc(a.name)}</b><span>${a.counts.critical ? `${a.counts.critical} crítico · ` : ''}${a.counts.warn ? `${a.counts.warn} alerta(s)` : a.counts.info ? `${a.counts.info} info` : 'tudo certo'}</span></div><i style="color:${scoreColor(a.score)}">${a.score}</i></button>`).join('')}</div>
     </div>
+    ${changesPanel(r)}${recPanel(r)}
     <div class="chips" style="margin-top:14px">${[['issues', 'Pontos de atenção'], ['all', 'Tudo'], ['ok', 'Tudo certo']].map(([k, l]) => `<button class="fchip ${D.filter === k ? 'active' : ''}" data-f="${k}">${l}</button>`).join('')}${D.area !== 'all' ? `<button class="fchip active" data-area="all">${AREA_NAME[D.area]} ✕</button>` : ''}</div>
     <div class="dg-list">${items.length ? items.map(f => `<div class="dg-f ${f.sev}"><div class="dg-fh"><span class="badge ${SEV[f.sev][1]}">${SEV[f.sev][0]}</span><b>${esc(f.title)}</b><span class="cat">${esc(AREA_NAME[f.area])}</span></div>
         <p>${esc(f.evidence)}</p>${f.impact ? `<p class="imp"><b>Impacto:</b> ${esc(f.impact)}</p>` : ''}${f.fix?.type === 'manual' ? `<p class="how"><b>O que fazer:</b> ${esc(f.fix.text)}</p>` : ''}<div class="btnrow">${fixButton(f)}</div></div>`).join('') : '<div class="empty">Nada neste filtro.</div>'}</div>
@@ -57,6 +82,8 @@ function paint() {
 
   box.querySelectorAll('[data-area]').forEach(b => (b.onclick = () => { D.area = D.area === b.dataset.area ? 'all' : b.dataset.area; paint(); }));
   box.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => { D.filter = b.dataset.f; paint(); }));
+  $('#dg-rec-go', box)?.addEventListener('click', () => go('tweaks', { select: r.recommendation.ids }));
+  $('#dg-rec-toggle', box)?.addEventListener('click', () => { D.showRec = !D.showRec; paint(); });
   $('#dg-fixall', box)?.addEventListener('click', () => go('tweaks', { select: [...new Set(fixes)] }));
   box.querySelectorAll('[data-fix]').forEach(b => (b.onclick = () => {
     const [t, v] = [b.dataset.fix.slice(0, b.dataset.fix.indexOf(':')), b.dataset.fix.slice(b.dataset.fix.indexOf(':') + 1)];
@@ -69,7 +96,7 @@ async function run() {
   D.running = true; D.done = {}; D.error = null; paint();
   const r = await window.api.diag.run();
   D.running = false;
-  if (r.error) D.error = r.error; else { D.res = r.result; D.prev = r.prev; D.filter = 'issues'; D.area = 'all'; }
+  if (r.error) D.error = r.error; else { D.res = r.result; D.prev = r.prev; D.changes = r.changes; D.hist = r.history || D.hist; D.filter = 'issues'; D.area = 'all'; }
   paint();
 }
 
@@ -84,9 +111,11 @@ Pages.diag = {
     $('#dg-run', r).onclick = run;
     $('#dg-export', r).onclick = async () => { const x = await window.api.diag.export(); toast(x.error || (x.path ? 'Relatório salvo.' : 'Cancelado.')); };
     paint();
-    if (!D.res && !D.running) window.api.diag.history().then(h => { D.prev = h.at(-1) || null; });
+    if (!D.res && !D.running) window.api.diag.history().then(h => { D.prev = h.at(-1) || null; D.hist = h; });
     if (params.auto && !D.running) run();
   },
+  // exibe um resultado ja coletado (usado em testes visuais, sem rodar a analise de novo)
+  showResult(res, changes = null, hist = []) { D.res = res; D.changes = changes; D.hist = hist; D.running = false; D.filter = 'issues'; D.area = 'all'; D.showRec = true; paint(); },
   destroy() { root = null; },
 };
 })();

@@ -82,6 +82,29 @@ if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado
   };
 })();
 
+
+// DNS do adaptador da rota padrao, com snapshot (se estava automatico/DHCP, a reversao volta a automatico)
+function dnsTweak(id, servers) {
+  const list = servers.map(q).join(',');
+  return {
+    apply: `$ifx = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1).InterfaceIndex
+if (-not $ifx) { throw 'Sem rota padrao: nao ha conexao ativa.' }
+$a = Get-NetAdapter -InterfaceIndex $ifx
+$static = [string](Get-ItemProperty -LiteralPath ('HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\' + $a.InterfaceGuid) -ErrorAction SilentlyContinue).NameServer
+if (-not (Get-TweakRollbackSnapshot ${q(id)})) { Set-TweakRollbackSnapshot ${q(id)} @{ Alias = [string]$a.Name; Static = $static } }
+Set-DnsClientServerAddress -InterfaceIndex $ifx -ServerAddresses (${list}) -ErrorAction Stop
+Clear-DnsClientCache`,
+    remove: `$snap = Get-TweakRollbackSnapshot ${q(id)}
+if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado.' } else {
+  $alias = [string]$snap.Alias
+  if ([string]::IsNullOrWhiteSpace([string]$snap.Static)) { Set-DnsClientServerAddress -InterfaceAlias $alias -ResetServerAddresses -ErrorAction Stop }
+  else { Set-DnsClientServerAddress -InterfaceAlias $alias -ServerAddresses @(([string]$snap.Static) -split '[ ,]+' | Where-Object { $_ }) -ErrorAction Stop }
+  Clear-DnsClientCache
+  Remove-TweakRollbackSnapshot ${q(id)}
+}`,
+  };
+}
+
 // ---------- tweaks novos ----------
 const HKCU = 'HKCU:\\Software\\Microsoft';
 const DG = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard';
@@ -125,6 +148,12 @@ const NEW_TWEAKS = [
   { id: '146', cat: 'Rede', nome: 'Desativar Energy-Efficient Ethernet', desc: 'Desliga EEE/Green Ethernet nos adaptadores ativos (reconecta a placa por alguns segundos)',
     ...eee, risk: 'BAIXO RISCO', riskMsg: 'A placa de rede reinicia ao aplicar (queda curta de conexão). O consumo da placa sobe levemente.',
     benefit: 'Remove microcortes e picos de ping causados pela placa entrar e sair do modo de economia.', evidence: 'real' },
+  { id: '147', cat: 'Rede', nome: 'DNS Cloudflare (1.1.1.1)', desc: 'Usa 1.1.1.1 e 1.0.0.1 como DNS do adaptador de rede ativo',
+    ...dnsTweak('147', ['1.1.1.1', '1.0.0.1']), risk: 'BAIXO RISCO', riskMsg: 'Só troca os servidores DNS do adaptador ativo; a reversão volta ao DNS anterior (ou ao automático). Redes corporativas com nomes internos podem deixar de resolver.',
+    benefit: 'Resolução de nomes mais rápida quando o DNS do roteador é lento (o Diagnóstico mede isso). Não altera o ping dentro do jogo.', evidence: 'small' },
+  { id: '148', cat: 'Rede', nome: 'DNS Google (8.8.8.8)', desc: 'Usa 8.8.8.8 e 8.8.4.4 como DNS do adaptador de rede ativo',
+    ...dnsTweak('148', ['8.8.8.8', '8.8.4.4']), risk: 'BAIXO RISCO', riskMsg: 'Só troca os servidores DNS do adaptador ativo; a reversão volta ao DNS anterior (ou ao automático). Redes corporativas com nomes internos podem deixar de resolver.',
+    benefit: 'Alternativa ao Cloudflare: resolução de nomes mais rápida quando o DNS do roteador é lento.', evidence: 'small' },
 ];
 
 // ---------- aplicacao ----------

@@ -247,24 +247,26 @@ const diag = require('./diagnostics');
 const diagFile = () => path.join(app.getPath('userData'), 'diagnostics.json');
 const readDiag = () => { try { return JSON.parse(fs.readFileSync(diagFile(), 'utf8')); } catch { return []; } };
 let lastDiag = null;
-ipcMain.handle('diag:history', () => readDiag());
+ipcMain.handle('diag:history', () => readDiag().map(({ f, ...h }) => h));
 ipcMain.handle('diag:run', async () => {
   try {
     log('INFO', 'Diagnóstico geral iniciado (somente leitura)');
     const prev = readDiag().at(-1) || null;
     const r = await diag.run(ev => win?.webContents.send('diag:event', ev));
     lastDiag = r;
-    const hist = [...readDiag(), { at: r.at, overall: r.overall, areas: r.areas.map(a => ({ id: a.id, score: a.score })), warn: r.findings.filter(f => f.sev === 'warn').length, critical: r.findings.filter(f => f.sev === 'critical').length }].slice(-30);
+    const entry = { at: r.at, overall: r.overall, areas: r.areas.map(a => ({ id: a.id, score: a.score })), warn: r.findings.filter(f => f.sev === 'warn').length, critical: r.findings.filter(f => f.sev === 'critical').length, f: r.findings.map(f => [f.id, f.sev, f.title]) };
+    const all = [...readDiag(), entry];
+    const hist = all.slice(-30).map((h, i, a) => (i < a.length - 3 ? { ...h, f: undefined } : h));   // so as 3 ultimas guardam os achados (comparacao)
     fs.writeFileSync(diagFile(), JSON.stringify(hist, null, 2));
-    log('OK', `Diagnóstico concluído: nota ${r.overall}/100, ${hist.at(-1).critical} crítico(s), ${hist.at(-1).warn} alerta(s)`);
-    return { result: r, prev };
+    log('OK', `Diagnóstico concluído: nota ${r.overall}/100, ${entry.critical} crítico(s), ${entry.warn} alerta(s)`);
+    return { result: r, prev, changes: diag.diff(prev?.f, r.findings), history: hist.map(({ f, ...h }) => h) };
   } catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('diag:export', async () => {
   if (!lastDiag) return { error: 'Rode o diagnóstico antes de exportar.' };
-  const r = await dialog.showSaveDialog(win, { title: 'Salvar relatório', defaultPath: `diagnostico-${new Date().toISOString().slice(0, 10)}.md`, filters: [{ name: 'Markdown', extensions: ['md'] }] });
+  const r = await dialog.showSaveDialog(win, { title: 'Salvar relatório', defaultPath: `diagnostico-${new Date().toISOString().slice(0, 10)}.html`, filters: [{ name: 'Relatório HTML', extensions: ['html'] }, { name: 'Markdown', extensions: ['md'] }] });
   if (r.canceled) return { cancelled: true };
-  fs.writeFileSync(r.filePath, diag.markdown(lastDiag), 'utf8'); return { path: r.filePath };
+  fs.writeFileSync(r.filePath, /\.md$/i.test(r.filePath) ? diag.markdown(lastDiag) : diag.html(lastDiag), 'utf8'); return { path: r.filePath };
 });
 // abre apenas paginas de configuracoes conhecidas do Windows
 const SETTINGS = new Set(['ms-settings:display-advanced', 'ms-settings:windowsupdate', 'ms-settings:storagesense', 'ms-settings:network', 'windowsdefender:']);

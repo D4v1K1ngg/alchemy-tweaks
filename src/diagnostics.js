@@ -25,7 +25,9 @@ const S_MACHINE = `
 $cs = Get-CimInstance Win32_ComputerSystem; $enc = (Get-CimInstance Win32_SystemEnclosure).ChassisTypes
 $gpu = (Get-CimInstance Win32_VideoController | Where-Object { $_.Name -notmatch 'Basic|Remote|Virtual' } | Select-Object -First 1).Name
 $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
-[pscustomobject]@{ chassis = @($enc); battery = [bool](Get-CimInstance Win32_Battery); gpu = $gpu; cpu = $cpu; model = ($cs.Manufacturer + ' ' + $cs.Model).Trim() } | ConvertTo-Json -Compress`;
+$pn = (Get-Partition -DriveLetter ($env:SystemDrive.Substring(0,1))).DiskNumber
+$pd = Get-PhysicalDisk | Where-Object { $_.DeviceId -eq [string]$pn } | Select-Object -First 1
+[pscustomobject]@{ chassis = @($enc); battery = [bool](Get-CimInstance Win32_Battery); gpu = $gpu; cpu = $cpu; model = ($cs.Manufacturer + ' ' + $cs.Model).Trim(); ramGB = [math]::Round($cs.TotalPhysicalMemory / 1GB); build = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber; sysMedia = [string]$pd.MediaType } | ConvertTo-Json -Compress`;
 
 const S_DISK = `
 $sysDisk = (Get-Partition -DriveLetter ($env:SystemDrive.Substring(0,1))).DiskNumber
@@ -105,7 +107,7 @@ async function machine() {
   const m = (await ps(S_MACHINE)) || {};
   const ch = arr(m.chassis).map(Number);
   const laptop = ch.some(c => [8, 9, 10, 11, 14, 30, 31, 32].includes(c)) || m.battery;
-  return { type: laptop ? 'Notebook' : 'Desktop', cpuVendor: /amd|ryzen/i.test(m.cpu) ? 'AMD' : /intel/i.test(m.cpu) ? 'Intel' : '?', gpuVendor: /nvidia|geforce|rtx|gtx/i.test(m.gpu) ? 'NVIDIA' : /amd|radeon/i.test(m.gpu) ? 'AMD' : /intel/i.test(m.gpu) ? 'Intel' : '?', gpu: m.gpu, cpu: m.cpu, model: m.model, laptop };
+  return { type: laptop ? 'Notebook' : 'Desktop', cpuVendor: /amd|ryzen/i.test(m.cpu) ? 'AMD' : /intel/i.test(m.cpu) ? 'Intel' : '?', gpuVendor: /nvidia|geforce|rtx|gtx/i.test(m.gpu) ? 'NVIDIA' : /amd|radeon/i.test(m.gpu) ? 'AMD' : /intel/i.test(m.gpu) ? 'Intel' : '?', gpu: m.gpu, cpu: m.cpu, model: m.model, laptop, ramGB: m.ramGB, build: m.build, sysMedia: m.sysMedia };
 }
 
 async function perf(mach) {
@@ -194,9 +196,12 @@ async function video() {
   return f;
 }
 
-async function windows() {
+async function windows(mach = {}) {
   const w = await ps(S_WINDOWS, 120000); if (!w) return [F('win.read', 'win', 'info', 'Windows indisponível', 'Não foi possível consultar o estado do Windows.')];
   const f = [], pend = arr(w.pending);
+  const build = mach.build || Number(w.build);
+  if (build && build < 22000) f.push(F('win.eol', 'win', 'warn', 'Windows 10 sem suporte', `A build ${build} é do Windows 10, que parou de receber atualizações de segurança gratuitas em outubro de 2025.`, { impact: 'Falhas novas não são corrigidas e jogos/drivers recentes passam a exigir o Windows 11.', fix: { type: 'open', uri: 'ms-settings:windowsupdate' } }));
+  if (mach.ramGB && mach.ramGB < 16) f.push(F('win.ram', 'win', mach.ramGB <= 8 ? 'warn' : 'info', 'Pouca memória RAM para jogos atuais', `${mach.ramGB} GB instalados. Jogos modernos recomendam 16 GB ou mais; com pouco, o Windows usa o disco como memória e trava.`, { fix: { type: 'manual', text: 'Instale mais memória (pente do mesmo tipo e velocidade). Nenhum tweak substitui isso.' } }));
   f.push(pend.length ? F('win.reboot', 'win', pend.every(x => /Renomea/.test(x)) ? 'info' : 'warn', 'Reinício pendente', `O Windows aguarda reiniciar (${pend.join(', ')}). Atualizações e alguns tweaks só valem após reiniciar.`, { fix: { type: 'manual', text: 'Salve seu trabalho e reinicie o PC.' } }) : F('win.reboot', 'win', 'ok', 'Sem reinício pendente', 'Nenhuma operação aguardando reinício.'));
   f.push(w.uptimeDays > 14 ? F('win.uptime', 'win', 'warn', 'PC ligado há muito tempo', `${w.uptimeDays} dias sem reiniciar: vazamentos de memória e drivers acumulam instabilidade.`, { fix: { type: 'manual', text: 'Reinicie o PC (não use apenas “desligar” com Fast Startup).' } }) : F('win.uptime', 'win', 'ok', 'Tempo ligado', `${w.uptimeDays} dias desde o último boot.`));
   const tmp = w.tempBytes / 2 ** 30;
@@ -254,7 +259,7 @@ async function network() {
   if (res.length) {
     const best = res[0], table = res.map(r => `${r.server}${r.server === current ? ' (atual)' : ''}: ${r.avg} ms`).join(' · ');
     f.push(cur && best.server !== current && best.avg < cur.avg * 0.7 && cur.avg - best.avg >= 5
-      ? F('net.dns', 'net', 'info', 'DNS mais rápido disponível', `${table}. O ${best.server} responde ${Math.round((1 - best.avg / cur.avg) * 100)}% mais rápido que o seu.`, { fix: { type: 'open', uri: 'ms-settings:network' } })
+      ? F('net.dns', 'net', 'info', 'DNS mais rápido disponível', `${table}. O ${best.server} responde ${Math.round((1 - best.avg / cur.avg) * 100)}% mais rápido que o seu.`, { fix: best.server === '1.1.1.1' ? { type: 'tweak', id: '147' } : best.server === '8.8.8.8' ? { type: 'tweak', id: '148' } : { type: 'open', uri: 'ms-settings:network' } })
       : F('net.dns', 'net', 'ok', 'Tempo de resposta do DNS', table));
   }
   return f;
@@ -276,7 +281,7 @@ async function run(emit) {
   running = true;
   try {
     const mach = await machine(); emit({ type: 'machine', machine: mach });
-    const steps = [['perf', () => perf(mach)], ['disk', disk], ['stab', stability], ['drv', async () => [...(await drivers()), ...(await video())]], ['win', windows], ['proc', processes], ['sec', security], ['net', network]];
+    const steps = [['perf', () => perf(mach)], ['disk', disk], ['stab', stability], ['drv', async () => [...(await drivers()), ...(await video())]], ['win', () => windows(mach)], ['proc', processes], ['sec', security], ['net', network]];
     const all = [];
     await Promise.all(steps.map(async ([area, fn]) => {
       let r = []; try { r = await fn(); } catch (e) { r = [F(area + '.error', area, 'info', `Verificação de ${AREAS[area]} falhou`, e.message)]; }
@@ -284,7 +289,7 @@ async function run(emit) {
     }));
     const order = { critical: 0, warn: 1, info: 2, ok: 3 };
     all.sort((a, b) => order[a.sev] - order[b.sev]);
-    return { at: new Date().toISOString(), machine: mach, findings: all, ...score(all), processes: lastProc };
+    return { at: new Date().toISOString(), machine: mach, findings: all, ...score(all), processes: lastProc, recommendation: require('./recommend').recommend(mach, all) };
   } finally { running = false; }
 }
 
@@ -301,4 +306,34 @@ function markdown(r) {
   return lines.join('\n');
 }
 
-module.exports = { run, score, markdown, AREAS, machine, disk, stability, drivers, video, windows, processes, security, network, perf };
+// comparacao com a analise anterior: o que foi resolvido e o que apareceu de novo
+function diff(prevF, findings) {
+  if (!Array.isArray(prevF)) return null;
+  const bad = s => s === 'warn' || s === 'critical';
+  const prev = new Map(prevF.map(([id, sev, title]) => [id, { sev, title }])), cur = new Map(findings.map(f => [f.id, f]));
+  const resolved = [...prev].filter(([id, p]) => bad(p.sev) && !(cur.has(id) && bad(cur.get(id).sev))).map(([id, p]) => ({ id, title: p.title }));
+  const added = findings.filter(f => bad(f.sev) && !(prev.has(f.id) && bad(prev.get(f.id).sev))).map(f => ({ id: f.id, title: f.title }));
+  return { resolved, added };
+}
+
+// relatorio HTML autocontido (claro/escuro automatico), pronto para guardar ou enviar
+function html(r) {
+  const e = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const col = { critical: '#ef4444', warn: '#f97316', info: '#38bdf8', ok: '#22c55e' }, lbl = { critical: 'Crítico', warn: 'Alerta', info: 'Info', ok: 'OK' };
+  const sc = s => (s >= 85 ? '#22c55e' : s >= 65 ? '#eab308' : s >= 40 ? '#f97316' : '#ef4444');
+  const rec = r.recommendation;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Diagnóstico do PC — Alchemy Tweaks</title><style>
+:root{--bg:#0b0d12;--c:#141824;--t:#e8ecf4;--m:#8b95ab;--l:#232a3b}@media(prefers-color-scheme:light){:root{--bg:#f3f5f9;--c:#fff;--t:#1b2130;--m:#5d687f;--l:#dde2ec}}
+body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--t);margin:0;padding:32px}main{max-width:900px;margin:auto}h1{margin:0 0 4px}h2{margin:28px 0 10px;font-size:16px}
+.m{color:var(--m)}.card{background:var(--c);border:1px solid var(--l);border-radius:12px;padding:12px 14px;margin:8px 0}.score{font-size:56px;font-weight:700}
+.areas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.area{background:var(--c);border:1px solid var(--l);border-radius:10px;padding:10px;text-align:center}.area b{font-size:22px;display:block}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;color:#fff;margin-right:8px}</style></head><body><main>
+<h1>Diagnóstico do PC</h1><div class="m">${e(new Date(r.at).toLocaleString('pt-BR'))} · ${e(r.machine.model || '')} · ${e(r.machine.type)} · ${e(r.machine.cpu)} · ${e(r.machine.gpu)}${r.machine.ramGB ? ` · ${r.machine.ramGB} GB RAM` : ''}</div>
+<div class="score" style="color:${sc(r.overall)}">${r.overall}<span class="m" style="font-size:18px">/100</span></div>
+<div class="areas">${r.areas.map(a => `<div class="area"><b style="color:${sc(a.score)}">${a.score}</b>${e(a.name)}</div>`).join('')}</div>
+${['critical', 'warn', 'info', 'ok'].map(sv => { const l = r.findings.filter(x => x.sev === sv); return l.length ? `<h2>${lbl[sv]} (${l.length})</h2>${l.map(x => `<div class="card"><span class="tag" style="background:${col[sv]}">${lbl[sv]}</span><b>${e(x.title)}</b> <span class="m">· ${e(AREAS[x.area])}</span><div class="m">${e(x.evidence)}</div>${x.impact ? `<div><b>Impacto:</b> ${e(x.impact)}</div>` : ''}${x.fix?.text ? `<div><b>O que fazer:</b> ${e(x.fix.text)}</div>` : x.fix?.type === 'tweak' ? `<div><b>Correção:</b> tweak #${e(x.fix.id)} do Alchemy Tweaks.</div>` : ''}</div>`).join('')}` : ''; }).join('')}
+${rec ? `<h2>Tweaks recomendados para este PC (${rec.ids.length})</h2><div class="card m">${rec.notes.map(e).join('<br>')}</div><div class="card">${rec.include.map(i => `#${e(i.id)} ${e(i.nome)}`).join(' · ')}</div>` : ''}
+<p class="m">Gerado pelo Alchemy Tweaks — análise somente leitura.</p></main></body></html>`;
+}
+
+module.exports = { run, score, markdown, html, diff, AREAS, machine, disk, stability, drivers, video, windows, processes, security, network, perf };

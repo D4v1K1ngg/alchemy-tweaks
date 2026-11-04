@@ -1,6 +1,6 @@
 # Alchemy Tweaks (Electron)
 
-Otimizador de Windows para PCs gamer: 139 tweaks com risco explícito e reversão por snapshot, diagnóstico de rede,
+Otimizador e diagnóstico geral de Windows para PCs gamer (analisa o PC, mostra achados com evidência e a correção de cada um): 139 tweaks com risco explícito e reversão por snapshot, diagnóstico de rede,
 scan de USB, atualização de apps via winget, ajustes avançados por jogo (prioridade, CFG, MTU, firewall, QoS),
 benchmark antes/depois, limpeza de memória/inicialização/apps, verificações de saúde, documentação dos comandos
 de cada tweak e tema claro/escuro. Cada tweak tem selo de evidência (sem efeito comprovado / ganho pequeno / não recomendado);
@@ -20,6 +20,7 @@ node tools/test-roundtrip.js 140 141 143 144      # APLICA e REVERTE de verdade 
 | `src/main.js` | processo principal: janela, IPC, logs, estado dos tweaks aplicados |
 | `src/engine.js` | monta/roda scripts PowerShell (prelude de snapshot + blocos Apply/Remove) |
 | `src/patches.js` | correções e tweaks novos sobre o `tweaks.json` (evidência, perfis, reversões, #140+) |
+| `src/diagnostics.js` | diagnóstico geral somente leitura: disco, estabilidade, drivers/vídeo, Windows, processos, segurança, rede → achados + nota por área |
 | `src/housekeeping.js` | memória standby, inicialização, apps pré-instalados e verificações de saúde |
 | `src/net.js` `usb.js` `apps.js` `advanced.js` `firewall.js` `bench.js` `system.js` | rede, USB, winget, ajustes avançados, firewall/QoS, benchmark e hardware |
 | `src/renderer/` | interface (páginas em `pages/`) |

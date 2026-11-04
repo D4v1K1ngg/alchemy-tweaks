@@ -63,7 +63,7 @@ app.whenReady().then(() => {
     // captura de tela para testes: ALCHEMY_SHOT=arquivo.png npm start
     if (process.env.ALCHEMY_SHOT) setTimeout(async () => {
       await win.webContents.executeJavaScript(process.env.ALCHEMY_SHOT_JS || '0');
-      await new Promise(r => setTimeout(r, 400));
+      await new Promise(r => setTimeout(r, 1500));
       fs.writeFileSync(process.env.ALCHEMY_SHOT, (await win.webContents.capturePage()).toPNG()); if (process.env.ALCHEMY_SHOT_TITLE) console.log('TITLE:', await win.webContents.executeJavaScript('document.title'));
       app.quit();
     }, Number(process.env.ALCHEMY_SHOT_DELAY || 1200));
@@ -241,3 +241,31 @@ ipcMain.handle('hk:bloat-remove', async (_e, a) => {
   } catch (e) { return { error: e.message }; } finally { busy = false; }
 });
 ipcMain.handle('hk:health', () => hk.health());
+
+// ---- diagnostico geral (somente leitura) ----
+const diag = require('./diagnostics');
+const diagFile = () => path.join(app.getPath('userData'), 'diagnostics.json');
+const readDiag = () => { try { return JSON.parse(fs.readFileSync(diagFile(), 'utf8')); } catch { return []; } };
+let lastDiag = null;
+ipcMain.handle('diag:history', () => readDiag());
+ipcMain.handle('diag:run', async () => {
+  try {
+    log('INFO', 'Diagnóstico geral iniciado (somente leitura)');
+    const prev = readDiag().at(-1) || null;
+    const r = await diag.run(ev => win?.webContents.send('diag:event', ev));
+    lastDiag = r;
+    const hist = [...readDiag(), { at: r.at, overall: r.overall, areas: r.areas.map(a => ({ id: a.id, score: a.score })), warn: r.findings.filter(f => f.sev === 'warn').length, critical: r.findings.filter(f => f.sev === 'critical').length }].slice(-30);
+    fs.writeFileSync(diagFile(), JSON.stringify(hist, null, 2));
+    log('OK', `Diagnóstico concluído: nota ${r.overall}/100, ${hist.at(-1).critical} crítico(s), ${hist.at(-1).warn} alerta(s)`);
+    return { result: r, prev };
+  } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('diag:export', async () => {
+  if (!lastDiag) return { error: 'Rode o diagnóstico antes de exportar.' };
+  const r = await dialog.showSaveDialog(win, { title: 'Salvar relatório', defaultPath: `diagnostico-${new Date().toISOString().slice(0, 10)}.md`, filters: [{ name: 'Markdown', extensions: ['md'] }] });
+  if (r.canceled) return { cancelled: true };
+  fs.writeFileSync(r.filePath, diag.markdown(lastDiag), 'utf8'); return { path: r.filePath };
+});
+// abre apenas paginas de configuracoes conhecidas do Windows
+const SETTINGS = new Set(['ms-settings:display-advanced', 'ms-settings:windowsupdate', 'ms-settings:storagesense', 'ms-settings:network', 'windowsdefender:']);
+ipcMain.handle('open-settings', (_e, uri) => (SETTINGS.has(uri) ? shell.openExternal(uri).then(() => true) : false));

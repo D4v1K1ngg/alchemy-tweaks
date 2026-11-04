@@ -38,6 +38,7 @@ function render(r) {
         <p>${S.tweaks.length} ajustes de desempenho, latência e privacidade — cada um com nível de risco, explicação clara e reversão garantida por snapshot.</p>
         <div class="hero-cta">
           <button class="btn primary big" id="h-opt">Otimizar agora</button>
+          <button class="btn big" id="h-diag">Analisar PC</button>
           <button class="btn big" id="h-all">Explorar tweaks</button>
         </div>
         <div class="hero-chips">
@@ -92,6 +93,7 @@ function render(r) {
   </div>`;
 
   $('#h-opt', r).onclick = () => go('tweaks', { profile: 'Agressivo' });
+  $('#h-diag', r).onclick = () => go('diag', { auto: true });
   $('#h-all', r).onclick = () => go('tweaks');
   r.querySelectorAll('[data-tw]').forEach(b => (b.onclick = () => go('tweaks', { focus: b.dataset.tw })));
   $('#h-logs', r).onclick = () => ($('#logPanel').hidden = false);

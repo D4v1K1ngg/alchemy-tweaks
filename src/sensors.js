@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
+const lhm = require('./lhm');
 const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
 function ps(script, timeout = 30000) {
   return new Promise(resolve => {
@@ -30,10 +31,14 @@ function parseSmi(line) {
 function gpu() {
   const bins = ['nvidia-smi', 'C:\\Program Files\\NVIDIA Corporation\\NVSMI\\nvidia-smi.exe'];
   const tryBin = i => new Promise(resolve => {
-    if (i >= bins.length) return resolve({ available: false, reason: 'nvidia-smi não encontrado (a leitura da GPU só funciona com placas NVIDIA e driver instalado).' });
+    if (i >= bins.length) {
+      const a = lhm.current(), g = a.available && a.gpus[0];
+      if (g) return resolve({ available: true, source: 'LibreHardwareMonitor', name: g.name, temp: g.temp, util: g.util, clock: g.clock, clockMax: null, power: g.power, powerLimit: null, vramUsed: g.vramUsed, vramTotal: g.vramTotal, pstate: '', fan: g.fan, fanRpm: g.fanRpm, reasons: [] });
+      return resolve({ available: false, reason: lhm.installed() ? 'Sem leitura da GPU nos sensores avançados (execute como administrador).' : 'Sem nvidia-smi (placa NVIDIA com driver) e sem o componente de sensores avançados (npm run get-sensors).' });
+    }
     execFile(bins[i], [`--query-gpu=${SMI_FIELDS.join(',')}`, '--format=csv,noheader,nounits'], { windowsHide: true, timeout: 8000 }, (err, out) => {
       const g = err ? null : parseSmi(String(out).split(/\r?\n/)[0]);
-      g ? resolve({ available: true, ...g }) : resolve(tryBin(i + 1));
+      g ? resolve({ available: true, source: 'nvidia-smi', ...g }) : resolve(tryBin(i + 1));
     });
   });
   return tryBin(0);
@@ -48,8 +53,10 @@ const S_ZONE = `$z = @(Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_The
 async function cpu() {
   const [c, z] = await Promise.all([ps(S_CPU), ps(S_ZONE)]);
   const zones = (z && [].concat(z.zones || [])).filter(t => t > 0 && t < 120);
-  return { ...(c || {}), cores: os.cpus().length, tempZone: zones.length ? Math.max(...zones) : null,
-    tempNote: zones.length ? 'Temperatura de zona ACPI (referência; pode não ser a do núcleo da CPU).' : 'Temperatura da CPU indisponível: o Windows não a expõe sem um driver de sensores.' };
+  const adv = lhm.current(), a = adv.available ? adv.cpu : null;
+  if (a && a.temp != null) return { ...(c || {}), cores: os.cpus().length, temp: a.temp, hottestCore: a.hottestCore, power: a.power, tempZone: null, tempNote: `Temperatura de ${a.tempName} (LibreHardwareMonitor).` };
+  return { ...(c || {}), cores: os.cpus().length, temp: null, tempZone: zones.length ? Math.max(...zones) : null,
+    tempNote: zones.length ? 'Temperatura de zona ACPI (referência; pode não ser a do núcleo da CPU).' : lhm.installed() ? 'Sensores avançados instalados, mas sem leitura (execute como administrador).' : 'Temperatura da CPU indisponível sem o componente de sensores avançados (npm run get-sensors).' };
 }
 
 // ---------- resolucao do timer do sistema ----------

@@ -6,6 +6,7 @@ const dns = require('dns');
 const housekeeping = require('./housekeeping');
 const netdiag = require('./net');
 const sensors = require('./sensors');
+const lhm = require('./lhm');
 
 const AREAS = { perf: 'Desempenho', disk: 'Armazenamento', stab: 'Estabilidade', drv: 'Drivers e vídeo', win: 'Windows', proc: 'Processos', sec: 'Segurança', net: 'Rede', hw: 'Hardware' };
 const WEIGHT = { critical: 40, warn: 15, info: 0, ok: 0 };
@@ -216,7 +217,16 @@ async function windows(mach = {}) {
 
 async function hardware(mach) {
   const f = [];
+  const adv = lhm.installed() ? await lhm.readOnce() : null;                // so le se o componente opcional estiver instalado
+  if (adv?.available) lhm.setSnapshot?.(adv);
   const [g, tm] = await Promise.all([sensors.gpu(), sensors.timer()]);
+  if (adv?.available && adv.cpu?.temp != null) {
+    const t = adv.cpu.temp;
+    f.push(F('hw.cpu.temp', 'hw', t >= 95 ? 'critical' : t >= 85 ? 'warn' : t >= 75 ? 'info' : 'ok', 'Temperatura da CPU', `${adv.cpu.name}: ${t} °C${adv.cpu.load != null ? ` com ${Math.round(adv.cpu.load)}% de uso` : ''}${adv.cpu.hottestCore != null ? ` (núcleo mais quente ${adv.cpu.hottestCore} °C)` : ''}.`,
+      t >= 75 ? { fix: { type: 'manual', text: 'Limpe o cooler, confira a pasta térmica e o fluxo de ar; rode o teste térmico na aba Hardware para ver se o clock cai.' } } : undefined));
+    const stopped = (adv.fans || []).filter(x => x.rpm === 0 && t >= 70);
+    if (stopped.length) f.push(F('hw.fans', 'hw', 'warn', 'Ventoinha parada com a CPU quente', `${stopped.map(x => x.name).join(', ')} em 0 RPM com a CPU a ${t} °C.`, { fix: { type: 'manual', text: 'Verifique o conector da ventoinha e a curva de ventoinha na BIOS.' } }));
+  }
   if (g.available) {
     const hot = g.temp != null && g.temp >= 85, idleHot = g.temp != null && g.util < 20 && g.temp >= 60;
     f.push(g.temp == null ? F('hw.gpu.temp', 'hw', 'info', 'Temperatura da GPU indisponível', g.name)

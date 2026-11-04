@@ -1,5 +1,5 @@
 (() => {
-const H = { gpu: null, cpu: null, statics: null, stress: null, stressRun: false, stressSamples: [], lat: null, latRun: false, latPct: 0, timer: null };
+const H = { adv: null, advInfo: null, gpu: null, cpu: null, statics: null, stress: null, stressRun: false, stressSamples: [], lat: null, latRun: false, latPct: 0, timer: null };
 let root;
 
 const tempColor = t => (t == null ? 'var(--muted)' : t >= 85 ? 'var(--r-alto)' : t >= 75 ? 'var(--r-exp)' : t >= 65 ? 'var(--r-mod)' : 'var(--r-baixo)');
@@ -14,6 +14,16 @@ function stressChart() {
     <div class="legend"><span>${Math.round(lo / 0.97)}–${Math.round(hi / 1.03)} MHz (clock efetivo)</span><span>${s.at(-1).t.toFixed(0)} s</span></div>`;
 }
 
+function advPanel() {
+  const a = H.adv;
+  if (!a || a.pending) return '<div class="panel inner"><h3>Sensores avançados</h3><div class="muted-note">Iniciando os sensores…</div></div>';
+  if (!a.available) return `<div class="panel inner"><h3>Sensores avançados</h3><p class="s">${esc(a.reason || 'Indisponível.')}</p>
+    <p class="s">Adiciona a temperatura da CPU, ventoinhas, temperaturas da placa-mãe e leitura de GPUs AMD/Intel. Opcional: instala o LibreHardwareMonitor (código aberto) em <code>vendor/lhm</code> e ele carrega um driver de kernel para ler a CPU.</p></div>`;
+  const rows = [...(a.fans || []).map(f => kv(esc(f.name), `${f.rpm} RPM`)), ...(a.board || []).map(b => kv(esc(b.name), `<span style="color:${tempColor(b.temp)}">${b.temp} °C</span>`)),
+    ...(a.gpus || []).map(g => kv(esc(g.name), `${g.temp != null ? g.temp + ' °C' : '—'}${g.fanRpm != null ? ` · ${g.fanRpm} RPM` : ''}`))];
+  return `<div class="panel inner"><h3>Sensores avançados <span class="badge r-baixo" style="margin-left:6px">ativos${H.advInfo ? ' · ' + esc(H.advInfo.version) : ''}</span></h3>${rows.join('') || '<p class="s">Nenhum sensor de ventoinha ou placa-mãe exposto por este hardware.</p>'}</div>`;
+}
+
 function paint() {
   if (!root?.isConnected) return;
   const g = H.gpu, c = H.cpu, st = H.statics;
@@ -23,10 +33,10 @@ function paint() {
     <div class="btnrow">${g.reasons.length ? g.reasons.map(r => `<span class="badge ${/thermal|hw|brake/.test(r.id) ? 'r-alto' : r.id === 'idle' ? 'ev-none' : 'r-mod'}">${esc(r.label)}</span>`).join('') : '<span class="badge r-baixo">Sem limitação ativa</span>'}</div>`;
   $('#hw-cpu', root).innerHTML = !c ? '<div class="muted-note">Lendo a CPU…</div>' : `
     <div class="hw-top">${ring(Math.min(100, c.util ?? 0), { size: 108, stroke: 9, color: 'var(--violet)', label: (c.util ?? 0) + '%', sub: 'uso' })}
-      <div class="hw-grid">${kv('Clock efetivo', c.mhz ? `${c.mhz} MHz` : '—')}${kv('Clock nominal', c.base ? `${c.base} MHz` : '—')}${kv('Desempenho', c.perf != null ? `${c.perf}% do nominal` : '—')}${kv('Threads', c.cores)}</div></div>
+      <div class="hw-grid">${kv('Clock efetivo', c.mhz ? `${c.mhz} MHz` : '—')}${kv('Clock nominal', c.base ? `${c.base} MHz` : '—')}${kv('Desempenho', c.perf != null ? `${c.perf}% do nominal` : '—')}${c.temp != null ? kv('Temperatura', `<span style="color:${tempColor(c.temp)}">${c.temp} °C</span>${c.hottestCore != null ? ` <small>(núcleo mais quente ${c.hottestCore} °C)</small>` : ''}`) : ''}${c.power != null ? kv('Potência', `${c.power} W`) : ''}${kv('Threads', c.cores)}</div></div>
     <p class="s">${esc(c.tempNote)}${c.tempZone != null ? ` <b>${c.tempZone} °C</b>` : ''}</p>`;
   const t = st?.timer, b = st?.battery;
-  $('#hw-misc', root).innerHTML = `
+  $('#hw-misc', root).innerHTML = `${advPanel()}
     <div class="panel inner"><h3>Resolução do timer do Windows</h3>${!t ? '<div class="muted-note">Lendo…</div>' : `${kv('Atual', `${t.current} ms`)}${kv('Mais fina possível', `${t.finest} ms`)}${kv('Padrão do sistema', `${t.coarse} ms`)}
       <p class="s">Jogos e players pedem uma resolução mais fina enquanto rodam. ${t.current >= 10 ? 'Agora está no padrão (15,6 ms): nenhum programa está pedindo mais precisão.' : `Algum programa já pediu ${t.current} ms: é normal e não precisa de ajuste.`}</p>`}</div>
     ${b?.present ? `<div class="panel inner"><h3>Bateria</h3>${b.error ? `<p class="s">${esc(b.error)}</p>` : `${kv('Desgaste', `<span style="color:${b.wearPct >= 40 ? 'var(--r-alto)' : b.wearPct >= 25 ? 'var(--r-mod)' : 'var(--r-baixo)'}">${b.wearPct}%</span>`)}${kv('Capacidade', `${b.full} / ${b.design} mWh`)}${kv('Ciclos', b.cycles ?? 'n/d')}${kv('Química', esc(b.chemistry || 'n/d'))}
@@ -59,7 +69,7 @@ window.api.hw.onEvent(ev => { if (ev.type === 'sample') H.stressSamples.push(ev)
 let timerId;
 async function poll() {
   const snap = await window.api.hw.snapshot(); if (!root?.isConnected) return;
-  H.gpu = snap.gpu; H.cpu = snap.cpu; if (!H.stressRun && !H.latRun) paint(); else { /* durante testes o painel de testes controla o repaint */ }
+  H.gpu = snap.gpu; H.cpu = snap.cpu; H.adv = snap.adv; H.advInfo = snap.advInfo; if (!H.stressRun && !H.latRun) paint(); else { /* durante testes o painel de testes controla o repaint */ }
 }
 
 Pages.hardware = {
@@ -70,9 +80,9 @@ Pages.hardware = {
       <div class="grid2"><div class="panel"><div class="panel-h"><h3>Placa de vídeo</h3></div><div id="hw-gpu"></div></div><div class="panel"><div class="panel-h"><h3>Processador</h3></div><div id="hw-cpu"></div></div></div>
       <div class="grid2" id="hw-misc" style="margin-top:14px"></div>
       <div class="panel" style="margin-top:14px"><div class="panel-h"><h3>Testes</h3><span>geram carga temporária; nada é alterado no sistema</span></div><div id="hw-tests"></div></div></div>`;
-    paint(); poll(); timerId = setInterval(poll, 3000);
+    window.api.hw.sensorsStart(); paint(); poll(); timerId = setInterval(poll, 3000);
     if (!H.statics) window.api.hw.statics().then(s => { H.statics = s; paint(); }); else paint();
   },
-  destroy() { clearInterval(timerId); root = null; },
+  destroy() { clearInterval(timerId); window.api.hw.sensorsStop(); root = null; },
 };
 })();

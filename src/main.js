@@ -285,7 +285,10 @@ ipcMain.handle('open-settings', (_e, uri) => (SETTINGS.has(uri) ? shell.openExte
 
 // ---- hardware: sensores ao vivo e testes sob demanda ----
 const sensors = require('./sensors');
-ipcMain.handle('hw:snapshot', async () => { const [gpu, cpu] = await Promise.all([sensors.gpu(), sensors.cpu()]); return { gpu, cpu }; });
+const lhmod = require('./lhm');
+ipcMain.handle('hw:snapshot', async () => { const [gpu, cpu] = await Promise.all([sensors.gpu(), sensors.cpu()]); return { gpu, cpu, adv: lhmod.current(), advInfo: lhmod.installed() ? lhmod.info() : null }; });
+ipcMain.handle('hw:lhm-start', () => { lhmod.start(); return lhmod.installed(); });
+ipcMain.handle('hw:lhm-stop', () => { lhmod.stop(); });
 ipcMain.handle('hw:static', async () => { const [timer, battery] = await Promise.all([sensors.timer(), sensors.battery()]); return { timer, battery }; });
 ipcMain.handle('hw:stress', async (_e, { seconds }) => {
   try { log('INFO', `Teste térmico da CPU iniciado (${seconds}s)`); const r = await sensors.cpuStress(Math.min(60, Math.max(10, seconds | 0)), ev => win?.webContents.send('hw:event', ev)); log('OK', r.cancelled ? 'Teste térmico cancelado' : `Teste térmico: ${r.verdict} (${r.text})`); return r; }
@@ -343,7 +346,7 @@ app.whenReady().then(() => {
   win.on('close', e => { if (!app.isQuitting && gm.settings.enabled && tray) { e.preventDefault(); win.hide(); } });
 });
 // ao sair no meio de uma sessao, restaura tudo (inclusive o plano de energia, que e assincrono) antes de fechar de verdade
-app.on('before-quit', e => { app.isQuitting = true; gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
+app.on('before-quit', e => { app.isQuitting = true; lhmod.stopAll(); gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
 
 ipcMain.handle('gm:get', () => ({ settings: gm.settings, status: gm.status(), defaults: { games: gmod.DEFAULT_GAMES, reduce: gmod.DEFAULT_REDUCE } }));
 ipcMain.handle('gm:set', (_e, s) => { gm.setSettings(s); gmSave(); refreshTray(); return gm.settings; });

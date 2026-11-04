@@ -24,6 +24,7 @@ node tools/test-roundtrip.js 140 141 143 144      # APLICA e REVERTE de verdade 
 | `src/diagnostics.js` | diagnóstico geral somente leitura: disco, estabilidade, drivers/vídeo, Windows, processos, segurança, rede → achados + nota por área |
 | `src/recommend.js` | tweaks recomendados por hardware (notebook/desktop, HDD/SSD, RAM, GPU, Windows 10/11, Wi‑Fi) e por achado, com o motivo de cada um |
 | `src/gamemode.js` | Modo Jogo automático: detecta o jogo, sobe a prioridade dele, reduz apps de segundo plano, alto desempenho e limpeza de standby; restaura tudo ao fechar (e após queda do app) |
+| `src/lhm.js` | sensores avançados opcionais (LibreHardwareMonitor): temperatura da CPU, ventoinhas, placa-mãe, GPUs AMD/Intel. Instalar com `npm run get-sensors -- --yes` (vai para `vendor/`, fora do git) |
 | `src/sensors.js` | GPU NVIDIA (nvidia-smi), clock/desempenho da CPU, resolução do timer, bateria e os testes de estresse térmico e latência |
 | `src/housekeeping.js` | memória standby, inicialização, apps pré-instalados e verificações de saúde |
 | `src/net.js` `usb.js` `apps.js` `advanced.js` `firewall.js` `bench.js` `system.js` | rede, USB, winget, ajustes avançados, firewall/QoS, benchmark e hardware |

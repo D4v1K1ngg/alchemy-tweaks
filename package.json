@@ -8,7 +8,7 @@
     "start": "electron .",
     "extract": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/extract.ps1",
     "check": "node tools/check.js",
-    "test": "node tools/check.js && node tools/test-apps.js && node tools/test-advanced.js && node tools/test-firewall.js && node tools/test-patches.js && node tools/test-recommend.js && node tools/test-housekeeping.js && node tools/test-diagnostics.js"
+    "test": "node tools/check.js && node tools/test-apps.js && node tools/test-advanced.js && node tools/test-firewall.js && node tools/test-patches.js && node tools/test-recommend.js && node tools/test-housekeeping.js && node tools/test-diagnostics.js && node tools/test-sensors.js"
   },
   "devDependencies": {
     "electron": "^33.0.0"

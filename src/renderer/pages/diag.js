@@ -1,7 +1,7 @@
 (() => {
 const SEV = { critical: ['Crítico', 'r-alto'], warn: ['Alerta', 'r-exp'], info: ['Info', 'applied'], ok: ['OK', 'r-baixo'] };
-const AREA_ICON = { perf: '⚡', disk: '💾', stab: '🛡', drv: '🖥', win: '🪟', proc: '📊', sec: '🔒', net: '🌐' };
-const AREA_NAME = { perf: 'Desempenho', disk: 'Armazenamento', stab: 'Estabilidade', drv: 'Drivers e vídeo', win: 'Windows', proc: 'Processos', sec: 'Segurança', net: 'Rede' };
+const AREA_ICON = { perf: '⚡', disk: '💾', stab: '🛡', drv: '🖥', win: '🪟', proc: '📊', sec: '🔒', net: '🌐', hw: '🌡' };
+const AREA_NAME = { perf: 'Desempenho', disk: 'Armazenamento', stab: 'Estabilidade', drv: 'Drivers e vídeo', win: 'Windows', proc: 'Processos', sec: 'Segurança', net: 'Rede', hw: 'Hardware' };
 const D = { res: null, prev: null, changes: null, hist: [], showRec: false, running: false, done: {}, machine: null, filter: 'issues', area: 'all', error: null };
 let root;
 

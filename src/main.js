@@ -271,3 +271,17 @@ ipcMain.handle('diag:export', async () => {
 // abre apenas paginas de configuracoes conhecidas do Windows
 const SETTINGS = new Set(['ms-settings:display-advanced', 'ms-settings:windowsupdate', 'ms-settings:storagesense', 'ms-settings:network', 'windowsdefender:']);
 ipcMain.handle('open-settings', (_e, uri) => (SETTINGS.has(uri) ? shell.openExternal(uri).then(() => true) : false));
+
+// ---- hardware: sensores ao vivo e testes sob demanda ----
+const sensors = require('./sensors');
+ipcMain.handle('hw:snapshot', async () => { const [gpu, cpu] = await Promise.all([sensors.gpu(), sensors.cpu()]); return { gpu, cpu }; });
+ipcMain.handle('hw:static', async () => { const [timer, battery] = await Promise.all([sensors.timer(), sensors.battery()]); return { timer, battery }; });
+ipcMain.handle('hw:stress', async (_e, { seconds }) => {
+  try { log('INFO', `Teste térmico da CPU iniciado (${seconds}s)`); const r = await sensors.cpuStress(Math.min(60, Math.max(10, seconds | 0)), ev => win?.webContents.send('hw:event', ev)); log('OK', r.cancelled ? 'Teste térmico cancelado' : `Teste térmico: ${r.verdict} (${r.text})`); return r; }
+  catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('hw:latency', async (_e, { seconds }) => {
+  try { log('INFO', `Teste de latência iniciado (${seconds}s)`); const r = await sensors.latencyTest(Math.min(30, Math.max(5, seconds | 0)), ev => win?.webContents.send('hw:event', ev)); log('OK', r.cancelled ? 'Teste de latência cancelado' : `Latência: ${r.verdict} (${r.text})`); return r; }
+  catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('hw:cancel', () => sensors.stopCurrent());

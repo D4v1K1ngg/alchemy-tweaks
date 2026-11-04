@@ -5,8 +5,9 @@ const { spawn } = require('child_process');
 const dns = require('dns');
 const housekeeping = require('./housekeeping');
 const netdiag = require('./net');
+const sensors = require('./sensors');
 
-const AREAS = { perf: 'Desempenho', disk: 'Armazenamento', stab: 'Estabilidade', drv: 'Drivers e vídeo', win: 'Windows', proc: 'Processos', sec: 'Segurança', net: 'Rede' };
+const AREAS = { perf: 'Desempenho', disk: 'Armazenamento', stab: 'Estabilidade', drv: 'Drivers e vídeo', win: 'Windows', proc: 'Processos', sec: 'Segurança', net: 'Rede', hw: 'Hardware' };
 const WEIGHT = { critical: 40, warn: 15, info: 0, ok: 0 };
 
 function ps(script, timeout = 90000) {
@@ -212,6 +213,27 @@ async function windows(mach = {}) {
   return f;
 }
 
+
+async function hardware(mach) {
+  const f = [];
+  const [g, tm] = await Promise.all([sensors.gpu(), sensors.timer()]);
+  if (g.available) {
+    const hot = g.temp != null && g.temp >= 85, idleHot = g.temp != null && g.util < 20 && g.temp >= 60;
+    f.push(g.temp == null ? F('hw.gpu.temp', 'hw', 'info', 'Temperatura da GPU indisponível', g.name)
+      : F('hw.gpu.temp', 'hw', g.temp >= 90 ? 'critical' : hot || idleHot ? 'warn' : g.temp >= 75 ? 'info' : 'ok', 'Temperatura da GPU', `${g.name}: ${g.temp} °C com ${g.util}% de uso${idleHot ? ' — quente para uma GPU em repouso' : ''}.`,
+        g.temp >= 75 || idleHot ? { fix: { type: 'manual', text: 'Limpe a poeira, confira se as ventoinhas giram e melhore o fluxo de ar do gabinete; ajuste a curva de ventoinha se necessário.' } } : undefined));
+    const bad = g.reasons.filter(r => /thermal|hw|brake/.test(r.id));
+    f.push(bad.length ? F('hw.gpu.throttle', 'hw', 'warn', 'GPU reduzindo o clock', `Motivo ativo: ${bad.map(r => r.label).join(', ')}.`, { impact: 'A placa está abaixo do desempenho que deveria entregar.', fix: { type: 'manual', text: 'Verifique temperatura, fonte de alimentação e cabos de energia da placa.' } })
+      : F('hw.gpu.throttle', 'hw', 'ok', 'Clock da GPU', `Sem limitação térmica ou de hardware ativa${g.clock && g.clockMax ? ` (${g.clock}/${g.clockMax} MHz)` : ''}.`));
+  } else if (mach.gpuVendor === 'NVIDIA') f.push(F('hw.gpu.na', 'hw', 'info', 'Sensores da GPU indisponíveis', g.reason));
+  if (tm) f.push(F('hw.timer', 'hw', 'ok', 'Resolução do timer', `${tm.current} ms agora (mais fina possível: ${tm.finest} ms; padrão: ${tm.coarse} ms).`));
+  if (mach.laptop) {
+    const b = await sensors.battery();
+    if (b.present && b.wearPct != null) f.push(F('hw.battery', 'hw', b.wearPct >= 40 ? 'warn' : b.wearPct >= 25 ? 'info' : 'ok', 'Saúde da bateria', `${b.wearPct}% de desgaste (${b.full}/${b.design} mWh${b.cycles != null ? `, ${b.cycles} ciclos` : ''}).`, b.wearPct >= 40 ? { fix: { type: 'manual', text: 'A autonomia já caiu bastante; considere trocar a bateria.' } } : undefined));
+  }
+  return f;
+}
+
 let lastProc = null;
 async function processes() {
   const p = await ps(S_PROC, 60000); if (!p) return [];
@@ -281,7 +303,7 @@ async function run(emit) {
   running = true;
   try {
     const mach = await machine(); emit({ type: 'machine', machine: mach });
-    const steps = [['perf', () => perf(mach)], ['disk', disk], ['stab', stability], ['drv', async () => [...(await drivers()), ...(await video())]], ['win', () => windows(mach)], ['proc', processes], ['sec', security], ['net', network]];
+    const steps = [['perf', () => perf(mach)], ['disk', disk], ['stab', stability], ['drv', async () => [...(await drivers()), ...(await video())]], ['win', () => windows(mach)], ['proc', processes], ['sec', security], ['net', network], ['hw', () => hardware(mach)]];
     const all = [];
     await Promise.all(steps.map(async ([area, fn]) => {
       let r = []; try { r = await fn(); } catch (e) { r = [F(area + '.error', area, 'info', `Verificação de ${AREAS[area]} falhou`, e.message)]; }

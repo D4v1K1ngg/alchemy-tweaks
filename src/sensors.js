@@ -124,7 +124,8 @@ console.log(JSON.stringify({iters:it,maxUs:Math.round(max),buckets:b,lostMs:Numb
 function analyzeLatency(r, seconds) {
   const per = Math.round(r.buckets.us500 / seconds * 10) / 10;
   let verdict = 'ok', text = `Sem interrupções relevantes: maior pausa ${(r.maxUs / 1000).toFixed(2)} ms e ${per} pausas > 0,5 ms por segundo.`;
-  if ((r.maxUs >= 4000 && per >= 1) || per >= 20) {   // um unico pico isolado nao basta para alertar verdict = 'warn'; text = `Latência irregular: maior pausa ${(r.maxUs / 1000).toFixed(1)} ms e ${per} pausas > 0,5 ms por segundo. Costuma vir de drivers (rede, áudio, vídeo, USB), antivírus ou outro programa; feche aplicativos e repita, e atualize drivers.`; }
+  // um unico pico isolado nao basta para alertar
+  if ((r.maxUs >= 4000 && per >= 1) || per >= 20) { verdict = 'warn'; text = `Latência irregular: maior pausa ${(r.maxUs / 1000).toFixed(1)} ms e ${per} pausas > 0,5 ms por segundo. Costuma vir de drivers (rede, áudio, vídeo, USB), antivírus ou outro programa; feche aplicativos e repita, e atualize drivers.`; }
   else if (r.maxUs >= 1500 || per >= 5) { verdict = 'info'; text = `Algumas pausas acima do ideal: maior ${(r.maxUs / 1000).toFixed(2)} ms e ${per} pausas > 0,5 ms por segundo. Aceitável para a maioria dos jogos.`; }
   return { verdict, text, perSec500: per };
 }

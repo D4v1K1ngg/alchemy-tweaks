@@ -1,6 +1,7 @@
 (() => {
 const RISK = { 'ALTO RISCO': 'r-alto', 'EXPERIMENTAL': 'r-exp', 'MODERADO': 'r-mod', 'BAIXO RISCO': 'r-baixo' };
 const D = { q: '', risk: 'all', open: new Set() };
+const CAT = { Otimizacao: 'Otimização', Privacidade: 'Privacidade', GPEdit: 'Políticas', Servicos: 'Serviços', Alchemy: 'Alchemy', Rede: 'Rede', Limpeza: 'Limpeza', Outros: 'Outros' };
 let root;
 
 // Mostra o que o tweak realmente executa: comandos de aplicar e de reverter, sem o ruido de redirecionamento.
@@ -20,7 +21,7 @@ function paint() {
   if (!items.length) { box.append(el('div', 'empty', 'Nada encontrado.')); return; }
   items.forEach(t => {
     const open = D.open.has(t.id);
-    const c = el('div', 'doc' + (open ? ' open' : ''), `<div class="doc-h"><span class="id">#${t.id}</span><b>${esc(t.nome)}</b><span class="badge ${RISK[t.risk] || 'r-mod'}">${esc(t.risk)}</span>${S.applied[t.id] ? '<span class="badge applied">Aplicado</span>' : ''}<span class="cat">${esc(t.cat)}</span><button class="link" data-go>Localizar em Tweaks</button><i>⌄</i></div>
+    const c = el('div', 'doc' + (open ? ' open' : ''), `<div class="doc-h"><span class="id">#${t.id}</span><b>${esc(t.nome)}</b><span class="badge ${RISK[t.risk] || 'r-mod'}">${esc(t.risk)}</span>${S.applied[t.id] ? '<span class="badge applied">Aplicado</span>' : ''}<span class="cat">${esc(CAT[t.cat] || t.cat)}</span><button class="link" data-go>Localizar em Tweaks</button><i>⌄</i></div>
       <p class="doc-d">${esc(t.desc)}</p>
       <div class="doc-b">
         <div class="doc-cols"><div><h4>Risco</h4><p>${esc(t.riskMsg)}</p></div><div><h4>Benefício esperado</h4><p>${esc(t.benefit)}</p></div></div>

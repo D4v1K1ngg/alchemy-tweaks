@@ -21,8 +21,8 @@ function paint() {
       <div class="panel"><div class="panel-h"><h3>Controladores USB</h3><span>${d.controllers.length} encontrado(s)</span></div>
         <div class="ctl-list">${d.controllers.map((c, i) => `<div class="ctl"><div class="ctl-h"><b>${esc(c.model)}</b>${chipBadge(c.chip)}</div>
           <div class="s">${esc(c.platform)} · ${esc(c.usb)}</div>
-          <div class="ctl-f"><span class="badge ${c.msi === 1 ? 'r-baixo' : 'r-mod'}">${esc(c.msiLabel)}</span><span class="badge applied">Prioridade ${esc(c.priorityLabel)}</span>
-            ${c.msi === 1 && c.priority === 3 ? '' : `<button class="btn small" data-msi="${i}">Ativar MSI + prioridade alta</button>`}
+          <div class="ctl-f"><span class="badge ${c.msi === 1 ? 'r-baixo' : 'r-mod'}">${esc(c.msiLabel)}</span><span class="badge applied">Prioridade ${esc(c.priorityLabel)}</span></div>
+          <div class="btnrow">${c.msi === 1 && c.priority === 3 ? '' : `<button class="btn small" data-msi="${i}">Ativar MSI + prioridade alta</button>`}
             <button class="btn ghost small" data-undo="${i}" title="Restaura o valor salvo antes da alteração">Reverter</button></div></div>`).join('')}</div></div>
     </div>`;
   box.querySelectorAll('[data-msi]').forEach(b => (b.onclick = () => msi(d.controllers[b.dataset.msi], true)));
@@ -52,7 +52,7 @@ Pages.usb = {
   render(r) {
     root = r;
     r.innerHTML = `<div class="nw"><div class="page-head"><h1>Periféricos USB</h1><span class="sub-note">Scan somente leitura · MSI só é alterado com sua confirmação</span>
-      <button class="btn small" id="us-scan" style="margin-left:auto">Escanear novamente</button></div><div id="us-body"></div></div>`;
+      <button class="btn small" id="us-scan">Escanear novamente</button></div><div id="us-body"></div></div>`;
     $('#us-scan', r).onclick = scan; paint();
     if (!U.data && !U.busy) scan();
   },

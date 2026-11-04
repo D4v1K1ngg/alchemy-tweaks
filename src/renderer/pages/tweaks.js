@@ -113,7 +113,7 @@ Pages.tweaks = {
   render(r, params = {}) {
     root = r;
     r.innerHTML = `<div class="tw">
-      <div class="page-head"><h1 id="tw-title"></h1>
+      <div class="page-head"><h1 id="tw-title"></h1><span class="sub-note">Ligue o que quer aplicar, revise o risco e confirme; tudo é reversível</span>
         <div class="search"><input id="tw-search" type="search" placeholder="Buscar tweak, risco ou benefício…  (Ctrl+K)" autocomplete="off"></div>
         <button id="btnAll" class="btn ghost small">Selecionar visíveis</button><button id="btnNone" class="btn ghost small">Limpar</button></div>
       <div class="tw-bar"><span class="tw-lbl">Perfis</span><div id="tw-profiles" class="profiles"></div></div>

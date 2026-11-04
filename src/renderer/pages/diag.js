@@ -44,10 +44,10 @@ function recPanel(r) {
 function paint() {
   if (!root?.isConnected) return;
   const r = D.res, box = $('#dg-body', root);
-  $('#dg-run', root).disabled = D.running; $('#dg-run', root).textContent = D.running ? 'Analisando…' : r ? 'Analisar novamente' : 'Analisar PC';
+  $('#dg-run', root).hidden = !r && !D.running; $('#dg-run', root).disabled = D.running; $('#dg-run', root).textContent = D.running ? 'Analisando…' : r ? 'Analisar novamente' : 'Analisar PC';
   $('#dg-export', root).hidden = !r;
   const m = D.machine || r?.machine;
-  $('#dg-machine', root).innerHTML = m ? [m.type, `CPU ${m.cpuVendor}`, `GPU ${m.gpuVendor}`].map(c => `<span class="chip">${esc(c)}</span>`).join('') : '';
+  $('#dg-machine', root).innerHTML = m ? [m.type, `CPU ${m.cpuVendor}`, `GPU ${m.gpuVendor}`].map(c => `<span class="chip">${esc(c)}</span>`).join('') : 'Análise somente leitura: nada é alterado no sistema';
 
   if (D.error) { box.innerHTML = `<div class="notice err">${esc(D.error)}</div>`; return; }
   if (D.running) {
@@ -106,8 +106,8 @@ Pages.diag = {
   title: 'Diagnóstico', icon: 'diag',
   render(r, params = {}) {
     root = r;
-    r.innerHTML = `<div class="nw"><div class="page-head"><h1>Diagnóstico do PC</h1><div id="dg-machine" class="dg-machine"></div>
-      <span style="flex:1"></span><button class="btn ghost small" id="dg-export" hidden>Exportar relatório</button><button class="btn primary" id="dg-run">Analisar PC</button></div><div id="dg-body"></div></div>`;
+    r.innerHTML = `<div class="nw"><div class="page-head"><h1>Diagnóstico do PC</h1><div id="dg-machine" class="sub-note dg-machine"></div>
+      <button class="btn ghost small" id="dg-export" hidden>Exportar relatório</button><button class="btn primary" id="dg-run" hidden>Analisar PC</button></div><div id="dg-body"></div></div>`;
     $('#dg-run', r).onclick = run;
     $('#dg-export', r).onclick = async () => { const x = await window.api.diag.export(); toast(x.error || (x.path ? 'Relatório salvo.' : 'Cancelado.')); };
     paint();

@@ -37,8 +37,8 @@ function render(r) {
         <h1>Seu PC, <em>afinado</em> para o máximo.</h1>
         <p>${S.tweaks.length} ajustes de desempenho, latência e privacidade — cada um com nível de risco, explicação clara e reversão garantida por snapshot.</p>
         <div class="hero-cta">
-          <button class="btn primary big" id="h-opt">Otimizar agora</button>
-          <button class="btn big" id="h-diag">Analisar PC</button>
+          <button class="btn primary big" id="h-diag">Analisar PC</button>
+          <button class="btn big" id="h-opt">Otimizar agora</button>
           <button class="btn big" id="h-all">Explorar tweaks</button>
         </div>
         <div class="hero-chips">

@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('api', {
   openSettings: uri => ipcRenderer.invoke('open-settings', uri),
   hw: { snapshot: () => ipcRenderer.invoke('hw:snapshot'), statics: () => ipcRenderer.invoke('hw:static'), stress: a => ipcRenderer.invoke('hw:stress', a), latency: a => ipcRenderer.invoke('hw:latency', a),
     cancel: () => ipcRenderer.invoke('hw:cancel'), onEvent: cb => ipcRenderer.on('hw:event', (_e, ev) => cb(ev)) },
+  gm: { get: () => ipcRenderer.invoke('gm:get'), set: s => ipcRenderer.invoke('gm:set', s), pickGame: () => ipcRenderer.invoke('gm:pick-game'), onEvent: cb => ipcRenderer.on('gm:event', (_e, ev) => cb(ev)) },
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),
   onProgress: cb => ipcRenderer.on('progress', (_e, p) => cb(p)),

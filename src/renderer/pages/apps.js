@@ -15,8 +15,8 @@ function paintList() {
   if (!d.packages.length) { box.innerHTML = '<div class="empty">Tudo em dia — nenhum app com atualização disponível. 🎉</div>'; updateBar(); return; }
   box.replaceChildren(...items.map(p => {
     const st = A.status[p.id], [sc, sl] = STATUS[st] || [];
-    const c = el('div', 'app-row' + (A.sel.has(p.id) ? ' sel' : ''), `<div class="box"></div><div class="app-t"><b>${esc(p.name)}</b><span>${esc(p.id)}</span>${A.lines[p.id] ? `<em>${esc(A.lines[p.id])}</em>` : ''}</div>
-      <div class="app-v"><span>${esc(p.version)}</span><i>→</i><b>${esc(p.available)}</b></div>${st ? `<span class="badge ${sc}">${sl}</span>` : ''}`);
+    const c = el('div', 'app-row' + (A.sel.has(p.id) ? ' sel' : ''), `<div class="app-t"><b>${esc(p.name)}</b><span>${esc(p.id)}</span>${A.lines[p.id] ? `<em>${esc(A.lines[p.id])}</em>` : ''}</div>
+      <div class="app-v"><span>${esc(p.version)}</span><i>→</i><b>${esc(p.available)}</b></div>${st ? `<span class="badge ${sc}">${sl}</span>` : ''}<span class="switch" role="switch"></span>`);
     c.onclick = () => { if (A.updating) return; A.sel.has(p.id) ? A.sel.delete(p.id) : A.sel.add(p.id); c.classList.toggle('sel'); updateBar(); };
     return c;
   }));

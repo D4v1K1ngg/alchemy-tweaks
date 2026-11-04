@@ -65,10 +65,21 @@ app.whenReady().then(() => {
       await win.webContents.executeJavaScript(process.env.ALCHEMY_SHOT_JS || '0');
       await new Promise(r => setTimeout(r, 1500));
       fs.writeFileSync(process.env.ALCHEMY_SHOT, (await win.webContents.capturePage()).toPNG()); if (process.env.ALCHEMY_SHOT_TITLE) console.log('TITLE:', await win.webContents.executeJavaScript('document.title'));
-      app.quit();
+      quitSoon();
     }, Number(process.env.ALCHEMY_SHOT_DELAY || 1200));
+    // varias capturas numa execucao: ALCHEMY_SHOTS='[{"js":"go(\"home\")","wait":3000,"file":"a.png"}, ...]'
+    if (process.env.ALCHEMY_SHOTS) setTimeout(async () => {
+      for (const s of JSON.parse(process.env.ALCHEMY_SHOTS)) {
+        try { await win.webContents.executeJavaScript(s.js); } catch (e) { console.log('SHOT-ERR', s.file, e.message); }
+        await new Promise(r => setTimeout(r, s.wait || 2000));
+        fs.writeFileSync(s.file, (await win.webContents.capturePage()).toPNG());
+      }
+      quitSoon();
+    }, 2000);
   });
 });
+// nos ganchos de teste: sai de vez mesmo que algo segure o encerramento normal
+const quitSoon = () => { app.quit(); setTimeout(() => app.exit(0), 6000); };
 app.on('window-all-closed', () => app.quit());
 
 ipcMain.handle('init', () => {
@@ -285,3 +296,58 @@ ipcMain.handle('hw:latency', async (_e, { seconds }) => {
   catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('hw:cancel', () => sensors.stopCurrent());
+
+// ---- Modo Jogo automatico + bandeja ----
+const { Tray, Menu, nativeImage } = require('electron');
+const gmod = require('./gamemode');
+const gmFile = () => path.join(app.getPath('userData'), 'gamemode.json');
+const gmSession = () => path.join(app.getPath('userData'), 'gamemode-session.json');
+let gm, tray;
+
+const gmSave = () => { try { fs.writeFileSync(gmFile(), JSON.stringify({ ...gm.settings, history: gm.history }, null, 2)); } catch {} };
+function gmPush(ev) { win?.webContents.send('gm:event', ev); refreshTray(); }
+
+function initGameMode() {
+  let saved = {}; try { saved = JSON.parse(fs.readFileSync(gmFile(), 'utf8')); } catch {}
+  gm = new gmod.GameMode(saved, {
+    purge: async () => { const r = await engine.runBlocks(hkmod.memPurgeBlocks(), () => {}); if (!r[0]?.ok) throw new Error(r[0]?.error || 'falhou'); },
+    saveSession: s => { try { fs.writeFileSync(gmSession(), JSON.stringify(s)); } catch {} },
+    loadSession: () => { try { return JSON.parse(fs.readFileSync(gmSession(), 'utf8')); } catch { return null; } },
+    clearSession: () => { try { fs.unlinkSync(gmSession()); } catch {} },
+  });
+  gm.history = Array.isArray(saved.history) ? saved.history.slice(0, 20) : [];
+  gm.on('start', e => { log('OK', `Modo Jogo: ${e.game} detectado — ${e.actions.filter(a => a.type !== 'erro').length} ajuste(s) aplicado(s)${e.actions.some(a => a.type === 'erro') ? ` (${e.actions.filter(a => a.type === 'erro').map(a => a.text).join('; ')})` : ''}`); gmPush({ type: 'start', ...e }); });
+  gm.on('end', e => { log('OK', `Modo Jogo: ${e.game} encerrado (${e.reason}, ${e.durationSec}s) — tudo restaurado`); gmSave(); gmPush({ type: 'end', ...e }); });
+  gm.on('error', e => log('ERROR', `Modo Jogo: ${e.message}`));
+  gm.recover().then(r => { if (r) log('WARN', `Modo Jogo: sessão anterior de ${r.game} não foi encerrada corretamente; plano de energia restaurado`); gm.start(3000); });
+}
+const hkmod = require('./housekeeping');
+
+function refreshTray() {
+  if (!tray) return;
+  const s = gm.status();
+  tray.setToolTip(s.session ? `Alchemy Tweaks — Modo Jogo ativo: ${s.session.game}` : `Alchemy Tweaks${s.enabled ? ' — Modo Jogo aguardando um jogo' : ''}`);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Abrir Alchemy Tweaks', click: showWin },
+    { label: 'Modo Jogo automático', type: 'checkbox', checked: s.enabled, click: m => { gm.setSettings({ ...gm.settings, enabled: m.checked }); gmSave(); gmPush({ type: 'settings' }); } },
+    { type: 'separator' },
+    { label: 'Sair', click: () => { app.isQuitting = true; app.quit(); } },
+  ]));
+}
+function showWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+
+app.whenReady().then(() => {
+  initGameMode();
+  try { tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'tray.png'))); tray.on('click', showWin); refreshTray(); } catch (e) { log('WARN', `Bandeja indisponível: ${e.message}`); }
+  // com o Modo Jogo ligado, fechar a janela mantem o app na bandeja (senao nao haveria quem detectasse o jogo)
+  win.on('close', e => { if (!app.isQuitting && gm.settings.enabled && tray) { e.preventDefault(); win.hide(); } });
+});
+// ao sair no meio de uma sessao, restaura tudo (inclusive o plano de energia, que e assincrono) antes de fechar de verdade
+app.on('before-quit', e => { app.isQuitting = true; gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
+
+ipcMain.handle('gm:get', () => ({ settings: gm.settings, status: gm.status(), defaults: { games: gmod.DEFAULT_GAMES, reduce: gmod.DEFAULT_REDUCE } }));
+ipcMain.handle('gm:set', (_e, s) => { gm.setSettings(s); gmSave(); refreshTray(); return gm.settings; });
+ipcMain.handle('gm:pick-game', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Selecione o executável do jogo', properties: ['openFile'], filters: [{ name: 'Executável', extensions: ['exe'] }] });
+  return r.canceled ? null : path.basename(r.filePaths[0]);
+});

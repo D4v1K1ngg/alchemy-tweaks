@@ -9,6 +9,7 @@ os perfis só contêm tweaks com efeito real e sem perda de segurança.
 ```
 npm install
 npm start          # precisa de administrador para aplicar alterações (o app oferece reiniciar elevado)
+npm run screens    # captura todas as telas (auditoria visual) em %TEMP%lchemy-shots
 npm test           # sintaxe dos 139 tweaks + winget + avançado + firewall/QoS (nada é escrito no sistema)
 ELECTRON_RUN_AS_NODE=1 node tools/test-bench.js   # roda o benchmark real (~8 s)
 node tools/test-roundtrip.js 140 141 143 144      # APLICA e REVERTE de verdade e confere que o estado voltou (admin; use em PC de teste)
@@ -22,6 +23,7 @@ node tools/test-roundtrip.js 140 141 143 144      # APLICA e REVERTE de verdade 
 | `src/patches.js` | correções e tweaks novos sobre o `tweaks.json` (evidência, perfis, reversões, #140+) |
 | `src/diagnostics.js` | diagnóstico geral somente leitura: disco, estabilidade, drivers/vídeo, Windows, processos, segurança, rede → achados + nota por área |
 | `src/recommend.js` | tweaks recomendados por hardware (notebook/desktop, HDD/SSD, RAM, GPU, Windows 10/11, Wi‑Fi) e por achado, com o motivo de cada um |
+| `src/gamemode.js` | Modo Jogo automático: detecta o jogo, sobe a prioridade dele, reduz apps de segundo plano, alto desempenho e limpeza de standby; restaura tudo ao fechar (e após queda do app) |
 | `src/sensors.js` | GPU NVIDIA (nvidia-smi), clock/desempenho da CPU, resolução do timer, bateria e os testes de estresse térmico e latência |
 | `src/housekeeping.js` | memória standby, inicialização, apps pré-instalados e verificações de saúde |
 | `src/net.js` `usb.js` `apps.js` `advanced.js` `firewall.js` `bench.js` `system.js` | rede, USB, winget, ajustes avançados, firewall/QoS, benchmark e hardware |

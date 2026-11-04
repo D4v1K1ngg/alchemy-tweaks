@@ -17,6 +17,7 @@ assert.strictEqual(s.analyzeStress(mk([4200, 4200, 4200, 4200, 4200, 4200, 3900,
 assert.strictEqual(s.analyzeStress(mk([4200, 4200, 4200, 4200, 4200, 4200, 4200, 4200, 4200, 4200, 4200, 4200], 20)).verdict, 'unknown');
 assert.strictEqual(s.analyzeLatency({ maxUs: 300, buckets: { us500: 0 } }, 10).verdict, 'ok');
 assert.strictEqual(s.analyzeLatency({ maxUs: 9000, buckets: { us500: 300 } }, 10).verdict, 'warn');
+assert.strictEqual(s.analyzeLatency({ maxUs: 9000, buckets: { us500: 3 } }, 10).verdict, 'info', 'pico isolado nao deve gerar alerta');
 console.log('parsers e vereditos OK');
 
 (async () => {

@@ -85,8 +85,8 @@ const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? 
 function analyzeStress(samples) {
   const ok = samples.filter(s => s.mhz > 0);
   const last = ok.at(-1)?.t ?? 0;
-  const early = ok.filter(s => s.t >= 2 && s.t <= 6), late = ok.filter(s => s.t >= last - 4);   // janelas por tempo: a amostragem leva ~1 s por leitura
-  if (ok.length < 6 || !early.length || !late.length) return { verdict: 'unknown', text: 'Amostras insuficientes para concluir (use 20 s ou mais).' };
+  const early = ok.filter(s => s.t >= 1.5 && s.t <= 8), late = ok.filter(s => s.t >= last - 5);   // janelas por tempo: a amostragem leva ~1 s por leitura
+  if (ok.length < 5 || !early.length || !late.length) return { verdict: 'unknown', text: 'Amostras insuficientes para concluir (use 20 s ou mais).' };
   const start = median(early.map(s => s.mhz)), end = median(late.map(s => s.mhz));
   const loaded = ok.filter(s => s.t >= 2), avgUtil = Math.round(loaded.reduce((a, s) => a + (s.util || 0), 0) / loaded.length), drop = start ? Math.round((start - end) / start * 1000) / 10 : 0;
   const peak = Math.max(...ok.map(s => s.mhz)), min = Math.min(...ok.map(s => s.mhz));

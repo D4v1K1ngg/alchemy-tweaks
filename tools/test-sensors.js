@@ -25,7 +25,7 @@ console.log('parsers e vereditos OK');
   const cpu = await s.cpu(); console.log('cpu     ', JSON.stringify(cpu)); assert(cpu.mhz > 0 && cpu.cores > 0);
   const tm = await s.timer(); console.log('timer   ', JSON.stringify(tm)); assert(tm.finest > 0 && tm.coarse > tm.finest);
   const bat = await s.battery(); console.log('bateria ', JSON.stringify(bat));
-  let n = 0; const st = await s.cpuStress(14, () => n++);
+  let n = 0; const st = await s.cpuStress(20, () => n++);
   console.log('estresse', JSON.stringify({ verdict: st.verdict, start: st.start, end: st.end, drop: st.drop, util: st.avgUtil, amostras: st.samples.length }), st.text); assert(st.samples.length >= 8 && n === st.samples.length); assert(st.verdict !== 'unknown', 'carga nao aplicada: ' + st.text);
   const lat = await s.latencyTest(3, () => {}); console.log('latencia', JSON.stringify({ max: lat.maxUs, p500: lat.buckets.us500, verdict: lat.verdict })); assert(lat.iters > 100000 && lat.maxUs >= 0, 'laco de latencia nao rodou');
   await Promise.all([s.latencyTest(1, () => {}), new Promise(r => setTimeout(r, 100)).then(() => s.cpuStress(1, () => {}))]).then(() => assert.fail('segundo teste simultaneo deveria ser recusado'), e => assert(/em andamento/.test(e.message), e.message));

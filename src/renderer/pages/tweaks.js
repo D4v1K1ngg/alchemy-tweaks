@@ -1,5 +1,5 @@
 (() => {
-const CAT_LABEL = { Otimizacao: 'Otimização', Privacidade: 'Privacidade', GPEdit: 'Políticas (GPEdit)', Servicos: 'Serviços', Alchemy: 'Alchemy', Rede: 'Rede', Limpeza: 'Limpeza', Outros: 'Outros' };
+const CAT_LABEL = { Otimizacao: 'Otimização', Privacidade: 'Privacidade', GPEdit: 'Políticas', Servicos: 'Serviços', Alchemy: 'Alchemy', Rede: 'Rede', Limpeza: 'Limpeza', Outros: 'Outros' };
 const RISK = { 'ALTO RISCO': ['r-alto', 'Alto risco'], 'EXPERIMENTAL': ['r-exp', 'Experimental'], 'MODERADO': ['r-mod', 'Moderado'], 'BAIXO RISCO': ['r-baixo', 'Baixo risco'] };
 const EVID = { none: ['ev-none', 'Sem efeito comprovado'], small: ['ev-small', 'Ganho pequeno'], harmful: ['ev-harm', 'Não recomendado'] };
 const RISK_ORDER = ['ALTO RISCO', 'EXPERIMENTAL', 'MODERADO', 'BAIXO RISCO'];
@@ -55,17 +55,24 @@ function renderSide() {
   const cats = $('#tw-cats', root); cats.replaceChildren(nav('Todos', S.tweaks.length, T.cat === 'all', () => { T.cat = 'all'; renderSide(); renderList(); }));
   Object.keys(counts).forEach(k => cats.append(nav(CAT_LABEL[k] || k, counts[k], T.cat === k, () => { T.cat = k; renderSide(); renderList(); })));
 
-  const f = $('#tw-filters', root); f.replaceChildren();
-  const fb = (key, label) => nav(label, null, T.filter === key, () => { T.filter = key; renderSide(); renderList(); });
-  f.append(fb('all', 'Sem filtro'), fb('applied', 'Aplicados'), fb('selected', 'Selecionados'));
-  RISK_ORDER.forEach(r => f.append(fb(r, RISK[r][1])));
-  f.append(fb('ev:none', 'Sem efeito comprovado'), fb('ev:small', 'Ganho pequeno'), fb('ev:harmful', 'Não recomendados'));
+  // filtro: um unico seletor (era uma fileira de 10 botoes que quebrava em duas linhas)
+  const f = $('#tw-filter', root), opt = (v, l) => `<option value="${v}"${T.filter === v ? ' selected' : ''}>${esc(l)}</option>`;
+  f.innerHTML = `<optgroup label="Estado">${opt('all', 'Sem filtro')}${opt('applied', 'Aplicados')}${opt('selected', 'Selecionados')}</optgroup>
+    <optgroup label="Risco">${RISK_ORDER.map(r => opt(r, RISK[r][1])).join('')}</optgroup>
+    <optgroup label="Evidência">${opt('ev:none', 'Sem efeito comprovado')}${opt('ev:small', 'Ganho pequeno')}${opt('ev:harmful', 'Não recomendados')}</optgroup>`;
+  f.onchange = () => { T.filter = f.value; renderList(); };
 
   const p = $('#tw-profiles', root); p.replaceChildren();
   Object.entries(S.profiles).forEach(([name, ids]) => {
-    const b = el('button', 'profile' + (name === 'Competitivo' ? ' hot' : ''), `<div class="p-name">${esc(name)}</div><div class="p-n">${ids.length} tweaks</div>`);
-    b.onclick = () => applyProfile(name); p.append(b);
+    const b = el('button', 'profile' + (name === 'Competitivo' ? ' hot' : ''), `<span class="p-name">${esc(name)}</span><span class="p-n">${ids.length} tweaks</span>`);
+    b.dataset.p = name; b.onclick = () => applyProfile(name); p.append(b);
   });
+  markProfiles();
+}
+
+// destaca o perfil cuja lista e exatamente a selecao atual
+function markProfiles() {
+  root?.querySelectorAll('.profile').forEach(b => { const ids = S.profiles[b.dataset.p] || []; b.classList.toggle('active', ids.length === T.sel.size && ids.every(id => T.sel.has(id))); });
 }
 
 function applyProfile(name, silent) {
@@ -79,7 +86,7 @@ function updateBar() {
   if (!root?.isConnected) return;
   const n = T.sel.size, counts = {};
   T.sel.forEach(id => { const r = byId(id)?.risk; counts[r] = (counts[r] || 0) + 1; });
-  $('#selCount', root).textContent = n;
+  $('#selCount', root).textContent = n; markProfiles();
   $('#selRisk', root).innerHTML = RISK_ORDER.filter(r => counts[r]).map(r => `<span class="badge ${RISK[r][0]}">${counts[r]} ${RISK[r][1].toLowerCase()}</span>`).join(' ');
   const off = !n || T.busy || !S.admin;
   $('#btnApply', root).disabled = off; $('#btnRevert', root).disabled = off;
@@ -113,12 +120,11 @@ Pages.tweaks = {
   render(r, params = {}) {
     root = r;
     r.innerHTML = `<div class="tw">
-      <div class="page-head"><h1 id="tw-title"></h1><span class="sub-note">Ligue o que quer aplicar, revise o risco e confirme; tudo é reversível</span>
+      <div class="page-head"><h1 id="tw-title"></h1><span class="sub-note">Ligue, revise o risco e confirme</span>
         <div class="search"><input id="tw-search" type="search" placeholder="Buscar tweak, risco ou benefício…  (Ctrl+K)" autocomplete="off"></div>
-        <button id="btnAll" class="btn ghost small">Selecionar visíveis</button><button id="btnNone" class="btn ghost small">Limpar</button></div>
+        <select id="tw-filter" class="select" title="Filtrar por estado, risco ou evidência"></select><button id="btnAll" class="btn ghost small">Selecionar visíveis</button><button id="btnNone" class="btn ghost small">Limpar</button></div>
       <div class="tw-bar"><span class="tw-lbl">Perfis</span><div id="tw-profiles" class="profiles"></div></div>
       <div class="tw-bar"><span class="tw-lbl">Categoria</span><div id="tw-cats" class="pills"></div></div>
-      <div class="tw-bar"><span class="tw-lbl">Filtro</span><div id="tw-filters" class="pills"></div></div>
       <div id="tw-list" class="list"></div>
       <div class="actionbar">
         <div class="summary"><b id="selCount">0</b> selecionados <span id="selRisk"></span></div>

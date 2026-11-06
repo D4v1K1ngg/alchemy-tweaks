@@ -12,6 +12,7 @@ npm start          # precisa de administrador para aplicar alterações (o app o
 npm run screens    # captura todas as telas (auditoria visual) em %TEMP%lchemy-shots
 npm test           # sintaxe dos 139 tweaks + winget + avançado + firewall/QoS (nada é escrito no sistema)
 ELECTRON_RUN_AS_NODE=1 node tools/test-bench.js   # roda o benchmark real (~8 s)
+node tools/test-audit.js --winhealth             # auditorias + DISM CheckHealth real (somente leitura)
 node tools/test-roundtrip.js 140 141 143 144      # APLICA e REVERTE de verdade e confere que o estado voltou (admin; use em PC de teste)
 ```
 
@@ -22,6 +23,8 @@ node tools/test-roundtrip.js 140 141 143 144      # APLICA e REVERTE de verdade 
 | `src/engine.js` | monta/roda scripts PowerShell (prelude de snapshot + blocos Apply/Remove) |
 | `src/patches.js` | correções e tweaks novos sobre o `tweaks.json` (evidência, perfis, reversões, #140+) |
 | `src/diagnostics.js` | diagnóstico geral somente leitura: disco, estabilidade, drivers/vídeo, Windows, processos, segurança, rede → achados + nota por área |
+| `src/audit.js` | auditorias somente leitura: plano de energia (powercfg), memória avançada, link PCIe/Resizable BAR e serviços/tarefas |
+| `src/winhealth.js` | saúde do Windows: verificação (DISM, SFC, CHKDSK online) separada dos reparos, que pedem confirmação |
 | `src/recommend.js` | tweaks recomendados por hardware (notebook/desktop, HDD/SSD, RAM, GPU, Windows 10/11, Wi‑Fi) e por achado, com o motivo de cada um |
 | `src/gamemode.js` | Modo Jogo automático: detecta o jogo, sobe a prioridade dele, reduz apps de segundo plano, alto desempenho e limpeza de standby; restaura tudo ao fechar (e após queda do app) |
 | `src/lhm.js` | sensores avançados opcionais (LibreHardwareMonitor): temperatura da CPU, ventoinhas, placa-mãe, GPUs AMD/Intel. Instalar com `npm run get-sensors -- --yes` (vai para `vendor/`, fora do git). A v0.9.6 usa o driver PawnIO (não o WinRing0); a DLL não é assinada, então confira o SHA-256 gravado em `vendor/lhm/SOURCE.json`. Teste a leitura com `node tools/test-lhm.js` como administrador |

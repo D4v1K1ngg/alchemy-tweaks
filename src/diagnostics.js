@@ -7,8 +7,10 @@ const housekeeping = require('./housekeeping');
 const netdiag = require('./net');
 const sensors = require('./sensors');
 const lhm = require('./lhm');
+const audit = require('./audit');
+const winhealth = require('./winhealth');
 
-const AREAS = { perf: 'Desempenho', disk: 'Armazenamento', stab: 'Estabilidade', drv: 'Drivers e vídeo', win: 'Windows', proc: 'Processos', sec: 'Segurança', net: 'Rede', hw: 'Hardware' };
+const AREAS = { perf: 'Desempenho', disk: 'Armazenamento', stab: 'Estabilidade', drv: 'Drivers e vídeo', win: 'Windows', proc: 'Processos', sec: 'Segurança', net: 'Rede', hw: 'Hardware', mem: 'Memória' };
 const WEIGHT = { critical: 40, warn: 15, info: 0, ok: 0 };
 
 function ps(script, timeout = 90000) {
@@ -202,6 +204,9 @@ async function windows(mach = {}) {
   const w = await ps(S_WINDOWS, 120000); if (!w) return [F('win.read', 'win', 'info', 'Windows indisponível', 'Não foi possível consultar o estado do Windows.')];
   const f = [], pend = arr(w.pending);
   const build = mach.build || Number(w.build);
+  const img = await winhealth.quickImage().catch(() => null);
+  if (img && img.status !== 'unknown') f.push(img.status === 'ok' ? F('win.image', 'win', 'ok', 'Imagem do Windows (DISM)', img.text)
+    : F('win.image', 'win', img.status === 'critical' ? 'critical' : 'warn', 'Imagem do Windows com corrupção', img.text, { impact: 'Atualizações e recursos do Windows podem falhar; a corrupção pode causar travamentos.', fix: { type: 'nav', page: 'winhealth' } }));
   if (build && build < 22000) f.push(F('win.eol', 'win', 'warn', 'Windows 10 sem suporte', `A build ${build} é do Windows 10, que parou de receber atualizações de segurança gratuitas em outubro de 2025.`, { impact: 'Falhas novas não são corrigidas e jogos/drivers recentes passam a exigir o Windows 11.', fix: { type: 'open', uri: 'ms-settings:windowsupdate' } }));
   if (mach.ramGB && mach.ramGB < 16) f.push(F('win.ram', 'win', mach.ramGB <= 8 ? 'warn' : 'info', 'Pouca memória RAM para jogos atuais', `${mach.ramGB} GB instalados. Jogos modernos recomendam 16 GB ou mais; com pouco, o Windows usa o disco como memória e trava.`, { fix: { type: 'manual', text: 'Instale mais memória (pente do mesmo tipo e velocidade). Nenhum tweak substitui isso.' } }));
   f.push(pend.length ? F('win.reboot', 'win', pend.every(x => /Renomea/.test(x)) ? 'info' : 'warn', 'Reinício pendente', `O Windows aguarda reiniciar (${pend.join(', ')}). Atualizações e alguns tweaks só valem após reiniciar.`, { fix: { type: 'manual', text: 'Salve seu trabalho e reinicie o PC.' } }) : F('win.reboot', 'win', 'ok', 'Sem reinício pendente', 'Nenhuma operação aguardando reinício.'));
@@ -313,7 +318,9 @@ async function run(emit) {
   running = true;
   try {
     const mach = await machine(); emit({ type: 'machine', machine: mach });
-    const steps = [['perf', () => perf(mach)], ['disk', disk], ['stab', stability], ['drv', async () => [...(await drivers()), ...(await video())]], ['win', () => windows(mach)], ['proc', processes], ['sec', security], ['net', network], ['hw', () => hardware(mach)]];
+    const both = async (...fns) => (await Promise.all(fns.map(fn => fn()))).flat();
+    const steps = [['perf', () => both(() => perf(mach), () => audit.powerAudit(mach))], ['mem', () => audit.memoryAudit(mach)], ['disk', disk], ['stab', stability], ['drv', async () => [...(await drivers()), ...(await video())]],
+      ['win', () => both(() => windows(mach), () => audit.servicesAudit())], ['proc', processes], ['sec', security], ['net', network], ['hw', () => both(() => hardware(mach), () => audit.gpuLinkAudit())]];
     const all = [];
     await Promise.all(steps.map(async ([area, fn]) => {
       let r = []; try { r = await fn(); } catch (e) { r = [F(area + '.error', area, 'info', `Verificação de ${AREAS[area]} falhou`, e.message)]; }

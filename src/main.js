@@ -354,3 +354,26 @@ ipcMain.handle('gm:pick-game', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Selecione o executável do jogo', properties: ['openFile'], filters: [{ name: 'Executável', extensions: ['exe'] }] });
   return r.canceled ? null : path.basename(r.filePaths[0]);
 });
+
+// ---- saude do Windows: verificacoes (leitura) e reparos (sempre com confirmacao na interface) ----
+const winh = require('./winhealth');
+ipcMain.handle('wh:verify', async (_e, { mode }) => {
+  if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
+  try {
+    log('INFO', `Saúde do Windows: verificação ${mode === 'full' ? 'completa' : 'rápida'} iniciada (somente leitura)`);
+    const r = await winh.verify(mode === 'full' ? 'full' : 'quick', ev => win?.webContents.send('wh:event', ev));
+    log('OK', r.cancelled ? 'Verificação cancelada' : `Verificação concluída: ${r.results.map(x => `${x.id}=${x.status}`).join(', ')}`);
+    return r;
+  } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('wh:repair', async (_e, { which }) => {
+  if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
+  if (!['image', 'files'].includes(which)) return { error: 'Reparo desconhecido.' };
+  try {
+    log('WARN', `Saúde do Windows: reparo "${which === 'image' ? 'DISM RestoreHealth' : 'SFC /scannow'}" iniciado`);
+    const r = await winh.repair(which, ev => win?.webContents.send('wh:event', ev));
+    log(r.ok ? 'OK' : 'WARN', `Reparo ${which}: ${r.text} (${r.seconds}s)`);
+    return r;
+  } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('wh:cancel', () => winh.stopCurrent());

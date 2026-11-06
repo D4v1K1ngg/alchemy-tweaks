@@ -9,7 +9,7 @@ const path = require('path');
 
 const DIR = path.join(__dirname, '..', 'vendor', 'lhm');
 const DLL = path.join(DIR, 'LibreHardwareMonitorLib.dll');
-const installed = () => fs.existsSync(DLL);
+const installed = () => !process.env.ALCHEMY_NO_LHM && fs.existsSync(DLL);   // ALCHEMY_NO_LHM=1: nunca carrega a DLL (testes automatizados)
 const info = () => { try { return JSON.parse(fs.readFileSync(path.join(DIR, 'SOURCE.json'), 'utf8')); } catch { return null; } };
 
 const SCRIPT = (loop) => `$ErrorActionPreference = 'Stop'

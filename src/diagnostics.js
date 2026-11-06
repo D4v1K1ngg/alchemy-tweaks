@@ -177,7 +177,7 @@ async function drivers() {
   const ageM = d => Math.round((Date.now() - new Date(d)) / (30.44 * 864e5));
   const third = arr(v.drv).filter(x => !/microsoft/i.test(x.mfr));
   const gpu = third.filter(x => x.cls === 'DISPLAY').sort((a, b) => b.date.localeCompare(a.date))[0];
-  if (gpu) { const m = ageM(gpu.date); f.push(F('drv.gpu', 'drv', m > 12 ? 'warn' : m > 6 ? 'info' : 'ok', 'Driver de vídeo', `${gpu.name} — versão ${gpu.ver}, de ${gpu.date} (${m} meses).${m > 6 ? ' Drivers novos trazem correções e otimizações para jogos recentes.' : ''}`, m > 6 ? { fix: { type: 'manual', text: 'Baixe o driver mais recente no site da NVIDIA/AMD/Intel (instalação limpa).' } } : undefined)); }
+  if (gpu) { const m = ageM(gpu.date); f.push(F('drv.gpu', 'drv', m > 6 ? 'info' : 'ok', 'Driver de vídeo', `${gpu.name} — versão ${gpu.ver}, de ${gpu.date} (${m} meses).${m > 6 ? ' Idade não é defeito: um driver antigo pode ser o mais estável. Só atualize se um jogo novo pedir ou se houver problema.' : ''}`, m > 6 ? { fix: { type: 'manual', text: 'Se for atualizar, leia as notas da versão e prefira o driver estável mais recente do site do fabricante (instalação limpa).' } } : undefined)); }
   const net = third.filter(x => x.cls === 'NET' && !/virtual|vpn|tap|wan|miniport|bluetooth/i.test(x.name)).sort((a, b) => b.date.localeCompare(a.date))[0];
   if (net) { const m = ageM(net.date); if (m > 36) f.push(F('drv.net', 'drv', 'info', 'Driver de rede antigo', `${net.name} — de ${net.date} (${m} meses).`)); }
   const chip = third.filter(x => x.cls === 'SYSTEM' && /chipset|amd|intel/i.test(x.name + x.mfr)).sort((a, b) => b.date.localeCompare(a.date))[0];

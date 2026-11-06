@@ -111,9 +111,10 @@ $vc = [bool](Get-Service amd3dvcacheSvc)
   checks.push({ id: 'gamemode', status: gmOn ? 'ok' : 'warn', title: 'Modo de Jogo do Windows', text: gmOn ? 'Ligado.' : 'Desligado: aplique o tweak “Ativar Modo de Jogo”.', tweak: gmOn ? null : '140' });
   const planName = (raw.plan.match(/\(([^)]+)\)\s*$/) || [])[1] || raw.plan;
   const eco = /econom|saver/i.test(planName), high = /alto|high|ultimate|m[aá]ximo|desempenho/i.test(planName);
-  checks.push({ id: 'plan', status: eco ? 'warn' : high ? 'ok' : 'info', title: 'Plano de energia', text: `${planName}.${high ? '' : ' Para jogos, o plano de alto desempenho evita quedas de clock (tweak #42).'}`, tweak: high ? null : '42' });
+  // Equilibrado costuma bastar em CPU moderna (ex.: Ryzen X3D); so a economia de energia e um problema real em desktop
+  checks.push({ id: 'plan', status: eco ? 'warn' : 'ok', title: 'Plano de energia', text: eco ? `${planName}: limita o clock da CPU. Troque para Equilibrado ou Alto desempenho (tweak #42).` : `${planName}.${high ? '' : ' Equilibrado costuma bastar em processadores modernos; só troque se medir ganho.'}`, tweak: eco ? '42' : null });
   checks.push({ id: 'hags', status: 'info', title: 'Agendamento de GPU acelerado por hardware (HAGS)', text: raw.hags == null ? 'Padrão do driver.' : Number(raw.hags) === 2 ? 'Ligado. Se notar travadas, teste desligado.' : 'Desligado. Teste ligado: costuma ajudar com Frame Generation.' });
-  checks.push({ id: 'vbs', status: raw.vbs === 2 ? 'info' : 'ok', title: 'Virtualização de segurança (VBS)', text: raw.vbs === 2 ? 'Ativa: custa 2–5% de FPS em jogos, mas protege o kernel. Desligar é decisão de segurança (tweak #142).' : 'Desativada ou indisponível.' });
+  checks.push({ id: 'vbs', status: raw.vbs === 2 ? 'info' : 'ok', title: 'Virtualização de segurança (VBS)', text: raw.vbs === 2 ? 'Ativa: protege o kernel e pode custar desempenho em alguns jogos (varia por PC e jogo; meça antes de decidir). Desligar é decisão de segurança (tweak #142).' : 'Desativada ou indisponível.' });
   if (/(7900X3D|7950X3D|9900X3D|9950X3D)/i.test(raw.cpu)) checks.push({ id: 'vcache', status: raw.vcache ? 'ok' : 'warn', title: 'Driver AMD 3D V-Cache', text: raw.vcache ? 'Instalado.' : 'Seu processador tem dois CCDs e precisa do driver AMD 3D V-Cache (vem no driver de chipset) para o Windows mandar os jogos ao CCD certo.' });
   return checks;
 }

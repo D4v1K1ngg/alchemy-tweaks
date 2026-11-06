@@ -134,7 +134,7 @@ const NEW_TWEAKS = [
   { id: '142', cat: 'Otimizacao', nome: 'Desativar VBS / Integridade de Memória', desc: 'Desliga a virtualização de segurança (VBS) e o HVCI no registro; requer reiniciar',
     ...regTweak('142', [{ path: `${DG}\\Scenarios\\HypervisorEnforcedCodeIntegrity`, name: 'Enabled', type: 'DWord', data: 0 }, { path: DG, name: 'EnableVirtualizationBasedSecurity', type: 'DWord', data: 0 }]),
     risk: 'ALTO RISCO', riskMsg: 'Reduz a proteção do kernel contra drivers maliciosos e exploits. Só faça em PC de jogos sem dados sensíveis e com drivers de fontes confiáveis. Requer reiniciar.',
-    benefit: 'Em jogos o custo do VBS costuma ser de 2 a 5% de FPS; no Windows 11 recente ele já pode estar desligado.', evidence: 'real' },
+    benefit: 'Pode recuperar desempenho em alguns jogos; o ganho varia por PC e por jogo, então meça com o Benchmark antes e depois. No Windows 11 recente ele já pode estar desligado.', evidence: 'real' },
   { id: '143', cat: 'Rede', nome: 'Delivery Optimization sem upload P2P', desc: 'DODownloadMode=0: atualizações só via HTTP, sem enviar dados a outros PCs',
     ...regTweak('143', [{ path: 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization', name: 'DODownloadMode', type: 'DWord', data: 0 }]),
     risk: 'BAIXO RISCO', riskMsg: 'As atualizações continuam sendo baixadas normalmente da Microsoft; só deixa de compartilhar partes delas com outros PCs.',

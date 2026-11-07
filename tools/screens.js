@@ -5,7 +5,7 @@ const fs = require('fs'), os = require('os'), path = require('path');
 
 const out = process.argv[2] || path.join(os.tmpdir(), 'alchemy-shots');
 fs.mkdirSync(out, { recursive: true });
-const WAIT = { home: 6000, setup: 2500, diag: 1500, hardware: 4500, gamemode: 2500, game: 3500, tweaks: 2500, network: 9000, usb: 8000, apps: 25000, cleanup: 8000, winhealth: 2500, advanced: 3500, bench: 2500, docs: 2500 };
+const WAIT = { home: 6000, setup: 2500, diag: 1500, hardware: 4500, gamemode: 2500, game: 3500, lab: 2500, tweaks: 2500, network: 9000, usb: 8000, apps: 25000, cleanup: 8000, winhealth: 2500, advanced: 3500, bench: 2500, docs: 2500 };
 const only = process.argv.slice(3), pages = Object.keys(WAIT).filter(p => !only.length || only.includes(p));
 const shots = pages.map(p => ({ js: `go('${p}')`, wait: WAIT[p], file: path.join(out, p + '.png') }));
 const electron = require('electron');

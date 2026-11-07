@@ -7,9 +7,9 @@ const q = s => `'${String(s).replace(/'/g, "''")}'`;
 // ---------- evidencia ----------
 const EVIDENCE = {
   // sem efeito mensuravel no Windows 10/11 (chaves ignoradas, recursos removidos ou nunca documentados)
-  none: ['04', '15', '16', '17', '21', '22', '23', '24', '30', '39', '46', '48', '76', '115'],
+  none: ['150', '04', '15', '16', '17', '21', '22', '23', '24', '30', '39', '46', '48', '76', '115'],
   // funciona, mas o ganho e pequeno ou depende de hardware/jogo
-  small: ['01', '07', '08', '10', '12', '14', '19', '20', '25', '26', '29', '44', '77', '78', '82', '83', '84'],
+  small: ['149', '151', '01', '07', '08', '10', '12', '14', '19', '20', '25', '26', '29', '44', '77', '78', '82', '83', '84'],
   // piora seguranca, diagnostico ou compatibilidade sem ganho que compense
   harmful: ['28', '80', '81', '88', '106', '109', '110'],
 };
@@ -19,7 +19,7 @@ const EVIDENCE_NOTE = {
   harmful: 'Reduz segurança, diagnóstico ou compatibilidade sem ganho que compense. Não entra em nenhum perfil; só aplique conscientemente.',
 };
 // itens com troca de conforto/funcionalidade: ficam fora dos perfis Agressivo/E-sport/Competitivo (aplicar so manualmente)
-const MANUAL_ONLY = ['10', '27', '34', '99', '100', '102', '103', '107', '108', '113', '119', '120', '121'];
+const MANUAL_ONLY = ['149', '150', '151', '10', '27', '34', '99', '100', '102', '103', '107', '108', '113', '119', '120', '121'];
 
 // ---------- geradores ----------
 // valores de registro com snapshot guardado uma unica vez (reaplicar nao perde o original)
@@ -154,6 +154,16 @@ const NEW_TWEAKS = [
   { id: '148', cat: 'Rede', nome: 'DNS Google (8.8.8.8)', desc: 'Usa 8.8.8.8 e 8.8.4.4 como DNS do adaptador de rede ativo',
     ...dnsTweak('148', ['8.8.8.8', '8.8.4.4']), risk: 'BAIXO RISCO', riskMsg: 'Só troca os servidores DNS do adaptador ativo; a reversão volta ao DNS anterior (ou ao automático). Redes corporativas com nomes internos podem deixar de resolver.',
     benefit: 'Alternativa ao Cloudflare: resolução de nomes mais rápida quando o DNS do roteador é lento.', evidence: 'small' },
+  { id: '149', cat: 'Otimizacao', nome: 'Fechamento rápido de apps e do Windows', desc: 'AutoEndTasks, HungAppTimeout, WaitToKillAppTimeout e WaitToKillServiceTimeout menores: desligar e fechar apps travados fica mais rápido',
+    ...regTweak('149', [{ path: 'HKCU:\Control Panel\Desktop', name: 'AutoEndTasks', type: 'String', data: '1' }, { path: 'HKCU:\Control Panel\Desktop', name: 'HungAppTimeout', type: 'String', data: '4000' }, { path: 'HKCU:\Control Panel\Desktop', name: 'WaitToKillAppTimeout', type: 'String', data: '5000' }, { path: 'HKLM:\SYSTEM\CurrentControlSet\Control', name: 'WaitToKillServiceTimeout', type: 'String', data: '2000' }]),
+    risk: 'MODERADO', riskMsg: 'Ao desligar, apps abertos são fechados sem perguntar (AutoEndTasks): trabalho não salvo pode ser perdido. Apps lentos para responder também são encerrados mais cedo.',
+    benefit: 'Desligar e reiniciar mais rápido. Não aumenta FPS.', evidence: 'small' },
+  { id: '150', cat: 'Otimizacao', nome: 'Dicas do mouse instantâneas (MouseHoverTime=0)', desc: 'Zera o tempo de espera do mouse parado sobre um item (tooltips e destaques aparecem na hora)',
+    ...regTweak('150', [{ path: 'HKCU:\Control Panel\Mouse', name: 'MouseHoverTime', type: 'String', data: '0' }]),
+    risk: 'BAIXO RISCO', riskMsg: 'Só muda a interface: dicas e destaques passam a aparecer imediatamente, o que pode parecer agitado.', benefit: 'Ajuste visual da interface. Não afeta jogos nem entrada de mouse dentro deles.', evidence: 'none' },
+  { id: '151', cat: 'Otimizacao', nome: 'Desativar MPO (DisableMultiplaneOverlay)', desc: 'Variante por driver gráfico para desligar Multiplane Overlay (além do OverlayTestMode do tweak 12); requer reiniciar',
+    ...regTweak('151', [{ path: 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers', name: 'DisableMultiplaneOverlay', type: 'DWord', data: 1 }]),
+    risk: 'BAIXO RISCO', riskMsg: 'Desliga um recurso de composição de vídeo. Pode aumentar levemente o uso de GPU em vídeo/janelas. Reversível.', benefit: 'Resolve flicker e travadas com alguns drivers e monitores de alta taxa. O efeito depende do driver: meça no Laboratório A/B.', evidence: 'small' },
 ];
 
 

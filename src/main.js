@@ -479,3 +479,25 @@ ipcMain.handle('setup:pending-clear', async () => { try { fs.unlinkSync(pendFile
 const backupm = require('./backup'); let backupPaths = new Set();
 ipcMain.handle('setup:backup', async () => { const r = await backupm.scan(); backupPaths = new Set(r.items.map(i => i.path)); log('INFO', `Checklist de backup: ${r.items.length} locais medidos`); return r; });
 ipcMain.handle('setup:open-path', (_e, p) => { if (!backupPaths.has(p)) return false; shell.showItemInFolder(p); return true; });
+
+// ---- Laboratorio A/B (medir antes/depois de aplicar tweaks) ----
+const labm = require('./lab');
+const labFile = () => path.join(app.getPath('userData'), 'ab-lab.json');
+ipcMain.handle('lab:state', () => labm.read(labFile()));
+ipcMain.handle('lab:save-current', (_e, cur) => { const d = labm.read(labFile()); d.current = cur; labm.write(labFile(), d); return true; });
+ipcMain.handle('lab:finish', (_e, entry) => { const d = labm.read(labFile()); d.history.push(entry); d.current = null; labm.write(labFile(), d); log('OK', `Laboratório A/B: ${entry.names.join(', ')} — ${entry.overall}`); return d; });
+ipcMain.handle('lab:measure', async (_e, { mode, process: proc, seconds }) => {
+  try {
+    if (mode === 'game') {
+      if (!isAdmin()) return { error: 'Execute como administrador (o PresentMon exige).' };
+      const r = await pmon.capture({ process: proc, seconds: Math.min(120, Math.max(15, seconds | 0 || 30)), refreshHz: await displayRefresh() }, ev => win?.webContents.send('lab:event', ev));
+      if (r.cancelled) return { cancelled: true };
+      return r.ok ? { sample: { fpsAvg: r.fpsAvg, fps1Low: r.fps1Low, ftP99: r.ftP99 } } : { error: r.error };
+    }
+    const r = await bench.run(ev => win?.webContents.send('lab:event', { type: 'bench', ...ev }));
+    return { sample: { cpu: r.cpu, mem: r.mem, write: r.write, read: r.read, latAvg: r.latency.avg, latP99: r.latency.p99 } };
+  } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('lab:cancel', () => pmon.stop());
+ipcMain.handle('lab:metrics', () => labm.METRICS);
+ipcMain.handle('lab:analyze', (_e, { mode, before, after }) => labm.analyze(mode, before, after));

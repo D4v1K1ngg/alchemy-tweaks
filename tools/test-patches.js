@@ -6,9 +6,9 @@ for (const [name, ids] of Object.entries(e.profiles)) {
   assert(ids.every(id => e.byId.has(id)), `${name}: id inexistente`);
   assert(ids.every(id => !bad.has(id)), `${name}: contem tweak placebo/perigoso/manual`);
 }
-assert(e.tweaks.length === 148, 'esperava 148 tweaks');
+assert(e.tweaks.length === 151, 'esperava 151 tweaks');
 for (const id of ['17', '46']) assert(/autotuninglevel=normal/.test(e.byId.get(id).remove) && !/autotuninglevel=disabled/.test(e.byId.get(id).remove), `#${id} deve restaurar autotuning=normal`);
-for (const id of ['80', '110', '140', '141', '142', '143', '144', '145', '146', '147', '148']) {
+for (const id of ['80', '110', '140', '141', '142', '143', '144', '145', '146', '147', '148', '149', '150', '151']) {
   const t = e.byId.get(id);
   assert(t.apply.trim() && t.remove.trim(), `#${id} sem apply/remove`);
   assert(/Get-TweakRollbackSnapshot/.test(t.apply + t.remove), `#${id} sem snapshot`);

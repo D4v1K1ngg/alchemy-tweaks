@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld('api', {
     gamemode: a => ipcRenderer.invoke('setup:gamemode', a), drivers: () => ipcRenderer.invoke('setup:drivers'), openLink: u => ipcRenderer.invoke('setup:open-link', u),
     backup: () => ipcRenderer.invoke('setup:backup'), openPath: p => ipcRenderer.invoke('setup:open-path', p),
     pendingGet: () => ipcRenderer.invoke('setup:pending-get'), pendingSave: p => ipcRenderer.invoke('setup:pending-save', p), pendingTaskOff: () => ipcRenderer.invoke('setup:pending-task-off'), pendingClear: () => ipcRenderer.invoke('setup:pending-clear'), onEvent: cb => ipcRenderer.on('setup:event', (_e, ev) => cb(ev)) },
+  lab: { state: () => ipcRenderer.invoke('lab:state'), saveCurrent: c => ipcRenderer.invoke('lab:save-current', c), finish: e => ipcRenderer.invoke('lab:finish', e), measure: a => ipcRenderer.invoke('lab:measure', a),
+    cancel: () => ipcRenderer.invoke('lab:cancel'), analyze: a => ipcRenderer.invoke('lab:analyze', a), onEvent: cb => ipcRenderer.on('lab:event', (_e, ev) => cb(ev)) },
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),
   onProgress: cb => ipcRenderer.on('progress', (_e, p) => cb(p)),

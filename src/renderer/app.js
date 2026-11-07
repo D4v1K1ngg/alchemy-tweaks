@@ -25,7 +25,7 @@ function addLog(line) {
   S.resume = d.resume; Object.assign(S, { tweaks: d.tweaks, profiles: d.profiles, applied: d.applied, admin: d.admin, version: d.version });
   S.logs = d.logs || [];
 
-  const GROUPS = [['Visão geral', ['home', 'setup', 'diag', 'hardware']], ['Otimizar', ['tweaks', 'gamemode', 'game', 'network', 'usb', 'advanced']], ['Manutenção', ['apps', 'cleanup', 'winhealth', 'bench']], ['Ajuda', ['docs']]];
+  const GROUPS = [['Visão geral', ['home', 'setup', 'diag', 'hardware']], ['Otimizar', ['tweaks', 'gamemode', 'game', 'lab', 'network', 'usb', 'advanced']], ['Manutenção', ['apps', 'cleanup', 'winhealth', 'bench']], ['Ajuda', ['docs']]];
   $('#nav').append(...GROUPS.flatMap(([label, pages]) => [el('div', 'nav-group', esc(label)), ...pages.map(n => {
     const b = el('button', 'nav-item', `${icon(Pages[n].icon)}<span>${Pages[n].title}</span>`);
     b.dataset.page = n; b.onclick = () => go(n); return b;

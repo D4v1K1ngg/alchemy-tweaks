@@ -79,8 +79,8 @@ async function load() {
 
 Pages.game = {
   title: 'Analisador de jogo', icon: 'fps',
-  render(r) {
-    root = r;
+  render(r, params = {}) {
+    root = r; if (params.proc) G.proc = params.proc;
     r.innerHTML = `<div class="nw"><div class="page-head"><h1>Analisador de jogo</h1><span class="sub-note">FPS, 1% low e frametime reais, com diagnóstico automático do gargalo</span><button class="btn small" id="pm-refresh">Atualizar lista</button></div><div id="pm-body"></div></div>`;
     $('#pm-refresh', r).onclick = load; paint(); load();
   },

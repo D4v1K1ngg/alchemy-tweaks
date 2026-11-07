@@ -527,3 +527,40 @@ ipcMain.handle('lab:measure', async (_e, { mode, process: proc, seconds }) => {
 ipcMain.handle('lab:cancel', () => pmon.stop());
 ipcMain.handle('lab:metrics', () => labm.METRICS);
 ipcMain.handle('lab:analyze', (_e, { mode, before, after }) => labm.analyze(mode, before, after));
+
+// ---- Meus jogos (perfis por jogo) ----
+const gamesm = require('./games');
+const myGamesFile = () => path.join(app.getPath('userData'), 'my-games.json');
+const gprefFile = () => path.join(app.getPath('userData'), 'game-gpu-prev.json');
+const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+let gameExes = new Set();
+ipcMain.handle('games:scan', async () => {
+  const customs = readJson(myGamesFile(), []);
+  const r = gamesm.detectAll(process.env, customs), inGm = new Set((gm?.settings.games || []).map(x => x.toLowerCase()));
+  gameExes = new Set(r.games.map(g => g.exePath).filter(Boolean));
+  const games = await Promise.all(r.games.map(async g => {
+    const p = gamesm.profileFor(g);
+    return { ...g, kindLabel: p.kind.label, tips: p.tips, tweaks: p.kind.tweaks.map(id => { const t = engine.byId.get(id); return { id, nome: t.nome, evidence: t.evidence, risk: t.risk }; }),
+      inGameMode: inGm.has(String(g.exeName || '').toLowerCase()), gpuHigh: g.exePath ? /GpuPreference=2/.test(await gamesm.gpuGet(g.exePath) || '') : false };
+  }));
+  return { games, unknownSteam: r.unknownSteam };
+});
+ipcMain.handle('games:gpu', async (_e, { exe, on }) => {
+  if (!gameExes.has(exe) || !fs.existsSync(exe)) return { error: 'Executável não reconhecido.' };
+  try {
+    const store = readJson(gprefFile(), {});
+    if (on) { if (!(exe in store)) store[exe] = await gamesm.gpuGet(exe); await gamesm.gpuSet(exe, true); fs.writeFileSync(gprefFile(), JSON.stringify(store)); }
+    else { await gamesm.gpuSet(exe, false, store[exe] || null); delete store[exe]; fs.writeFileSync(gprefFile(), JSON.stringify(store)); }
+    log('OK', `Preferência de GPU ${on ? 'alto desempenho' : 'restaurada'}: ${path.basename(exe)}`);
+    return { ok: true };
+  } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('games:add', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Selecione o executável do jogo', properties: ['openFile'], filters: [{ name: 'Executável', extensions: ['exe'] }] });
+  if (r.canceled || !r.filePaths[0]) return { canceled: true };
+  const p = r.filePaths[0]; if (!gamesm.okExe(p)) return { error: 'Caminho inválido para um jogo.' };
+  const list = readJson(myGamesFile(), []), id = 'custom:' + p.toLowerCase();
+  if (!list.some(g => g.id === id)) list.push({ id, name: path.basename(p, '.exe'), exeName: path.basename(p), exePath: p, dir: path.dirname(p) });
+  fs.writeFileSync(myGamesFile(), JSON.stringify(list)); return { ok: true };
+});
+ipcMain.handle('games:remove', (_e, id) => { fs.writeFileSync(myGamesFile(), JSON.stringify(readJson(myGamesFile(), []).filter(g => g.id !== id))); return true; });

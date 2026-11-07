@@ -406,3 +406,4 @@ h1 { margin: 0; font-size: 20px; font-weight: 600; } h2 { margin: 0 0 8px; } h3 
 .st-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .st-card h2 { margin: 0 0 8px; font-size: 18px; } .st-card p { color: var(--muted); font-size: 13px; line-height: 1.55; min-height: 84px; }
 .st-list { max-height: 360px; overflow: auto; } .st-row { display: flex; align-items: center; gap: 12px; padding: 7px 4px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; } .st-row:last-child { border-bottom: 0; } .st-row:hover { background: var(--card); }
 .st-row em { color: var(--muted); font-style: normal; font-size: 12px; } .st-row.applied, .st-row.hw { opacity: .75; }
+.st-resume { border-color: var(--gold); } .st-resume h3 { margin: 0 0 4px; } .st-link .btn { margin-left: auto; flex: none; } .st-link span { flex: 1; }

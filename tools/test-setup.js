@@ -9,3 +9,8 @@ const pl = s.plan(p, { applied: { '02': 1 }, machine: { laptop: true } }), tw = 
 assert.strictEqual(tw.find(i => i.id === '02').state, 'applied'); assert.strictEqual(tw.find(i => i.id === '02').on, false);
 assert(pl.steps.some(x => x.id === 'restore') && pl.steps.some(x => x.id === 'apps') && pl.steps.some(x => x.id === 'gamemode'));
 console.log('setup OK');
+const d = require('../src/drivers');
+const L = d.links({ gpuVendor: 'NVIDIA', gpu: 'RTX', cpuVendor: 'AMD', cpu: 'Ryzen', model: 'X' }, { maker: 'ASUSTeK COMPUTER INC.', product: 'TUF' }).map(x => x.key);
+assert.deepStrictEqual(L, ['NVIDIA', 'AMDGPU', 'ASUS']);
+assert(d.allowed('https://www.nvidia.com/Download/index.aspx') && !d.allowed('https://nvidia.com.evil.io/') && !d.allowed('http://www.nvidia.com/') && !d.allowed('javascript:alert(1)'));
+console.log('drivers OK');

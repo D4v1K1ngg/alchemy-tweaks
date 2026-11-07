@@ -86,7 +86,7 @@ ipcMain.handle('init', () => {
   setInterval(() => win?.webContents.send('live', system.sample()), 2000);
   let logs = [];
   try { logs = fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean); } catch {}
-  return { tweaks: engine.tweaks, profiles: engine.profiles, applied: readApplied(), admin: isAdmin(), version: app.getVersion(), logs };
+  return { resume: fs.existsSync(path.join(app.getPath('userData'), 'setup-pending.json')), tweaks: engine.tweaks, profiles: engine.profiles, applied: readApplied(), admin: isAdmin(), version: app.getVersion(), logs };
 });
 ipcMain.handle('sysinfo', () => system.sysinfo());
 
@@ -453,3 +453,24 @@ ipcMain.handle('setup:gamemode', (_e, g) => {
   gm.setSettings({ ...cur, games: [...new Set([...cur.games, ...(g.games || [])])], reduce: g.reduce?.length ? g.reduce : cur.reduce, priority: g.priority, reduceBackground: g.reduceBackground, powerPlan: g.powerPlan, purge: g.purge });
   gmSave(); refreshTray(); log('OK', 'Modo Jogo restaurado a partir do perfil'); return gm.settings;
 });
+
+// ---- drivers (so links oficiais) e retomada do plano apos reiniciar ----
+const drivers = require('./drivers');
+ipcMain.handle('setup:drivers', async () => drivers.links(await diag.machine().catch(() => ({})), await drivers.board()));
+ipcMain.handle('setup:open-link', (_e, url) => (drivers.allowed(url) ? shell.openExternal(url).then(() => true) : false));
+const pendFile = () => path.join(app.getPath('userData'), 'setup-pending.json'), TASK = 'AlchemyTweaksResume';
+const schtasks = args => new Promise(r => require('child_process').execFile('schtasks', args, { windowsHide: true }, e => r(!e)));
+const readPending = () => { try { return JSON.parse(fs.readFileSync(pendFile(), 'utf8')); } catch { return null; } };
+ipcMain.handle('setup:pending-get', () => readPending());
+// tarefa de logon (com privilegios maximos) so existe enquanto um plano esta em andamento; sai quando ele termina
+ipcMain.handle('setup:pending-save', async (_e, p) => {
+  const first = !readPending();
+  fs.writeFileSync(pendFile(), JSON.stringify(p));
+  if (first && isAdmin()) {
+    const cmd = `"${process.execPath}"${app.isPackaged ? '' : ` "${app.getAppPath()}"`}`;
+    log((await schtasks(['/create', '/tn', TASK, '/sc', 'ONLOGON', '/rl', 'HIGHEST', '/f', '/tr', cmd])) ? 'INFO' : 'WARN', 'Retomada do plano após reinício: tarefa de logon criada');
+  }
+  return true;
+});
+ipcMain.handle('setup:pending-task-off', async () => { await schtasks(['/delete', '/tn', TASK, '/f']); return true; });
+ipcMain.handle('setup:pending-clear', async () => { try { fs.unlinkSync(pendFile()); } catch {} await schtasks(['/delete', '/tn', TASK, '/f']); return true; });

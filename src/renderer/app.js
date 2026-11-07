@@ -22,7 +22,7 @@ function addLog(line) {
 
 (async function init() {
   const d = await window.api.init();
-  Object.assign(S, { tweaks: d.tweaks, profiles: d.profiles, applied: d.applied, admin: d.admin, version: d.version });
+  S.resume = d.resume; Object.assign(S, { tweaks: d.tweaks, profiles: d.profiles, applied: d.applied, admin: d.admin, version: d.version });
   S.logs = d.logs || [];
 
   const GROUPS = [['Visão geral', ['home', 'setup', 'diag', 'hardware']], ['Otimizar', ['tweaks', 'gamemode', 'game', 'network', 'usb', 'advanced']], ['Manutenção', ['apps', 'cleanup', 'winhealth', 'bench']], ['Ajuda', ['docs']]];
@@ -49,5 +49,5 @@ function addLog(line) {
   window.api.hk.health().then(h => { S.health = h; if (current === 'home') Pages.home.render($('#page .page-in'), {}); });
   window.api.sysinfo().then(s => { S.sys = s; if (current === 'home') Pages.home.render($('#page .page-in'), {}); });
 
-  go(new URLSearchParams(location.search).get('page') || 'home');
+  go(new URLSearchParams(location.search).get('page') || (d.resume ? 'setup' : 'home'));
 })();

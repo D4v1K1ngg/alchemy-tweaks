@@ -401,3 +401,8 @@ h1 { margin: 0; font-size: 20px; font-weight: 600; } h2 { margin: 0 0 8px; } h3 
 .gm-chart { height: 140px; } .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
 .pm-verdict { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); } .pm-verdict b { margin-left: 8px; } .pm-verdict p { margin: 6px 0 0; font-size: 13px; color: #b4bdd0; } [data-theme="light"] .pm-verdict p { color: #3b465c; } .pm-verdict p.s { color: var(--muted); }
 .pm-row { cursor: pointer; } .pm-row:hover { background: var(--card); } .pm-install pre { margin: 10px 0; padding: 10px 12px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); font: 12px/1.6 Consolas, monospace; }
+
+/* ---------- configurar este PC ---------- */
+.st-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .st-card h2 { margin: 0 0 8px; font-size: 18px; } .st-card p { color: var(--muted); font-size: 13px; line-height: 1.55; min-height: 84px; }
+.st-list { max-height: 360px; overflow: auto; } .st-row { display: flex; align-items: center; gap: 12px; padding: 7px 4px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; } .st-row:last-child { border-bottom: 0; } .st-row:hover { background: var(--card); }
+.st-row em { color: var(--muted); font-style: normal; font-size: 12px; } .st-row.applied, .st-row.hw { opacity: .75; }

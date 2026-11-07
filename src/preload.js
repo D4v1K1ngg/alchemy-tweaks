@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld('api', {
   wh: { pickIso: () => ipcRenderer.invoke('wh:pick-iso'), verify: a => ipcRenderer.invoke('wh:verify', a), repair: a => ipcRenderer.invoke('wh:repair', a), cancel: () => ipcRenderer.invoke('wh:cancel'), onEvent: cb => ipcRenderer.on('wh:event', (_e, ev) => cb(ev)) },
   pm: { status: () => ipcRenderer.invoke('pm:status'), procs: () => ipcRenderer.invoke('pm:procs'), capture: a => ipcRenderer.invoke('pm:capture', a), cancel: () => ipcRenderer.invoke('pm:cancel'),
     history: () => ipcRenderer.invoke('pm:history'), get: id => ipcRenderer.invoke('pm:get', id), clear: () => ipcRenderer.invoke('pm:clear'), onEvent: cb => ipcRenderer.on('pm:event', (_e, ev) => cb(ev)) },
+  setup: { snapshot: () => ipcRenderer.invoke('setup:snapshot'), save: a => ipcRenderer.invoke('setup:save', a), open: () => ipcRenderer.invoke('setup:open'), apps: a => ipcRenderer.invoke('setup:apps', a),
+    gamemode: a => ipcRenderer.invoke('setup:gamemode', a), onEvent: cb => ipcRenderer.on('setup:event', (_e, ev) => cb(ev)) },
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),
   onProgress: cb => ipcRenderer.on('progress', (_e, p) => cb(p)),

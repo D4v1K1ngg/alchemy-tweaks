@@ -415,3 +415,41 @@ ipcMain.handle('pm:capture', async (_e, { process: proc, seconds, label }) => {
     return { ...rec, prev: prev && { id: prev.id, label: prev.label, at: prev.at, fpsAvg: prev.fpsAvg, fps1Low: prev.fps1Low, ftP99: prev.ftP99 } };
   } catch (e) { return { error: e.message }; }
 });
+
+// ---- Perfil pessoal / Configurar este PC ----
+const setupm = require('./setup');
+ipcMain.handle('setup:snapshot', async () => {
+  const [a, machine] = await Promise.all([apps.exportIds(), diag.machine().catch(() => null)]);
+  return { apps: a.ids || [], appsError: a.error, tweaks: Object.keys(readApplied()), gamemode: gm.settings, machine };
+});
+ipcMain.handle('setup:save', async (_e, sel) => {
+  const profile = setupm.build({ ...sel, appVersion: app.getVersion() });
+  const r = await dialog.showSaveDialog(win, { title: 'Salvar perfil pessoal', defaultPath: `meu-pc-${new Date().toISOString().slice(0, 10)}.alchemy`, filters: [{ name: 'Perfil Alchemy', extensions: ['alchemy'] }] });
+  if (r.canceled || !r.filePath) return { canceled: true };
+  fs.writeFileSync(r.filePath, JSON.stringify(profile, null, 2));
+  log('OK', `Perfil pessoal salvo: ${profile.tweaks.length} tweaks, ${profile.apps.length} apps`);
+  return { path: r.filePath, tweaks: profile.tweaks.length, apps: profile.apps.length };
+});
+ipcMain.handle('setup:open', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Abrir perfil pessoal', properties: ['openFile'], filters: [{ name: 'Perfil Alchemy', extensions: ['alchemy', 'json'] }] });
+  if (r.canceled || !r.filePaths[0]) return { canceled: true };
+  let text; try { if (fs.statSync(r.filePaths[0]).size > 2e6) return { error: 'Arquivo grande demais para ser um perfil.' }; text = fs.readFileSync(r.filePaths[0], 'utf8'); } catch (e) { return { error: e.message }; }
+  const v = setupm.validate(text.replace(/^﻿/, ''));
+  if (!v.ok) return v;
+  return { ok: true, profile: v.profile, plan: setupm.plan(v.profile, { applied: readApplied(), machine: await diag.machine().catch(() => null) }) };
+});
+ipcMain.handle('setup:apps', async (_e, { ids }) => {
+  if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
+  try {
+    log('INFO', `Instalando ${ids.length} app(s) via winget…`);
+    return await apps.install(ids, ev => {
+      win?.webContents.send('setup:event', ev);
+      if (ev.type === 'done') log(ev.ok ? 'OK' : 'ERROR', `winget ${ev.ok ? (ev.already ? 'já tinha' : 'instalou') : 'falhou em'} ${ev.id}${ev.ok ? '' : ` (código ${ev.code})`}`);
+    });
+  } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('setup:gamemode', (_e, g) => {
+  const cur = gm.settings;
+  gm.setSettings({ ...cur, games: [...new Set([...cur.games, ...(g.games || [])])], reduce: g.reduce?.length ? g.reduce : cur.reduce, priority: g.priority, reduceBackground: g.reduceBackground, powerPlan: g.powerPlan, purge: g.purge });
+  gmSave(); refreshTray(); log('OK', 'Modo Jogo restaurado a partir do perfil'); return gm.settings;
+});

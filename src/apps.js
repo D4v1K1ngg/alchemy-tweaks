@@ -67,6 +67,32 @@ async function update(ids, emit) {
   } finally { running = null; }
 }
 
+// Instalacao de pacotes escolhidos (perfil pessoal). 0x8A150061/0x8A15002B = ja instalado/sem versao nova: conta como ok.
+async function install(ids, emit) {
+  if (running) throw new Error('Já existe uma operação do winget em andamento.');
+  running = { cancelled: false }; const results = [];
+  try {
+    for (const id of ids.filter(i => ID_RE.test(i))) {
+      if (running.cancelled) break;
+      emit({ type: 'start', id });
+      const r = await winget(['install', '--id', id, '--exact', '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity'], l => emit({ type: 'line', id, line: l.slice(0, 200) }));
+      const already = [0x8A150061, 0x8A15002B].includes(r.code >>> 0), ok = r.code === 0 || already;
+      results.push({ id, ok, already, code: r.code }); emit({ type: 'done', id, ok, already, code: r.code });
+    }
+    return { results, cancelled: running.cancelled };
+  } finally { running = null; }
+}
+
+// lista de ids instalados via winget (somente leitura: `winget export` grava um JSON temporario)
+async function exportIds() {
+  const f = require('path').join(require('os').tmpdir(), `alchemy-export-${process.pid}.json`);
+  const r = await winget(['export', '-o', f, '--accept-source-agreements', '--disable-interactivity']);
+  if (r.missing) return { error: 'winget não encontrado.' };
+  try { const j = JSON.parse(require('fs').readFileSync(f, 'utf8').replace(/^﻿/, '')); return { ids: [...new Set(j.Sources.flatMap(s => s.Packages.map(p => p.PackageIdentifier)))].filter(i => ID_RE.test(i)).sort() }; }
+  catch { return { error: 'Não consegui listar os apps instalados (winget export falhou).' }; }
+  finally { try { require('fs').unlinkSync(f); } catch {} }
+}
+
 const cancel = () => { if (running) { running.cancelled = true; winget.current?.kill(); } };
 
-module.exports = { scan, update, cancel, parse };
+module.exports = { scan, update, install, exportIds, cancel, parse };

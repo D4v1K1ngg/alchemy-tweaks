@@ -35,7 +35,7 @@ contextBridge.exposeInMainWorld('api', {
     bloatList: () => ipcRenderer.invoke('hk:bloat-list'), bloatRemove: a => ipcRenderer.invoke('hk:bloat-remove', a),
     health: () => ipcRenderer.invoke('hk:health'),
   },
-  diag: { run: () => ipcRenderer.invoke('diag:run'), history: () => ipcRenderer.invoke('diag:history'), export: () => ipcRenderer.invoke('diag:export'),
+  diag: { last: () => ipcRenderer.invoke('diag:last'), run: () => ipcRenderer.invoke('diag:run'), history: () => ipcRenderer.invoke('diag:history'), export: () => ipcRenderer.invoke('diag:export'),
     onEvent: cb => ipcRenderer.on('diag:event', (_e, ev) => cb(ev)) },
   openSettings: uri => ipcRenderer.invoke('open-settings', uri),
   hw: { snapshot: () => ipcRenderer.invoke('hw:snapshot'), statics: () => ipcRenderer.invoke('hw:static'), stress: a => ipcRenderer.invoke('hw:stress', a), latency: a => ipcRenderer.invoke('hw:latency', a),

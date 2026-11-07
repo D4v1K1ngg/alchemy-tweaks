@@ -261,6 +261,8 @@ const diag = require('./diagnostics');
 const diagFile = () => path.join(app.getPath('userData'), 'diagnostics.json');
 const readDiag = () => { try { return JSON.parse(fs.readFileSync(diagFile(), 'utf8')); } catch { return []; } };
 let lastDiag = null;
+const diagLast = () => path.join(app.getPath('userData'), 'diagnostics-last.json');
+ipcMain.handle('diag:last', () => { try { const d = JSON.parse(fs.readFileSync(diagLast(), 'utf8')); lastDiag = d.result; return d; } catch { return null; } });
 ipcMain.handle('diag:history', () => readDiag().map(({ f, ...h }) => h));
 ipcMain.handle('diag:run', async () => {
   try {
@@ -273,7 +275,9 @@ ipcMain.handle('diag:run', async () => {
     const hist = all.slice(-30).map((h, i, a) => (i < a.length - 3 ? { ...h, f: undefined } : h));   // so as 3 ultimas guardam os achados (comparacao)
     fs.writeFileSync(diagFile(), JSON.stringify(hist, null, 2));
     log('OK', `Diagnóstico concluído: nota ${r.overall}/100, ${entry.critical} crítico(s), ${entry.warn} alerta(s)`);
-    return { result: r, prev, changes: diag.diff(prev?.f, r.findings), history: hist.map(({ f, ...h }) => h) };
+    const out = { result: r, prev, changes: diag.diff(prev?.f, r.findings), history: hist.map(({ f, ...h }) => h) };
+    try { fs.writeFileSync(diagLast(), JSON.stringify(out)); } catch {}
+    return out;
   } catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('diag:export', async () => {

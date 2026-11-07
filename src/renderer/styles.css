@@ -411,3 +411,10 @@ h1 { margin: 0; font-size: 20px; font-weight: 600; } h2 { margin: 0 0 8px; } h3 
 /* ---------- laboratorio a/b ---------- */
 .lb-steps { margin: 8px 0; padding-left: 0; list-style: none; display: flex; gap: 10px; flex-wrap: wrap; } .lb-steps li { padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); } .lb-steps li.now { border-color: var(--gold); color: var(--text, inherit); font-weight: 600; } .lb-steps li.done { background: var(--card); }
 .lb-proc { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); margin-top: 10px; max-width: 420px; }
+
+/* ---------- diagnostico: prioridade, busca e achados expansiveis ---------- */
+.dg-first { margin-top: 14px; border-color: var(--gold); } .dg-fi { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); } .dg-fi:first-of-type { border-top: 0; } .dg-fi > i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #1a1405; font-style: normal; font-weight: 700; font-size: 13px; flex: none; }
+.dg-fi > div { flex: 1; min-width: 0; } .dg-fi b { display: block; font-size: 14px; } .dg-fi span { display: block; font-size: 12px; color: var(--muted); }
+.dg-search { margin-left: auto; width: 240px; } .dg-fh { cursor: pointer; } .dg-fh .chev { font-style: normal; color: var(--muted); transition: transform .15s; margin-left: 8px; transform: rotate(-90deg); } .dg-f.open .chev { transform: none; }
+.dg-fb { display: none; } .dg-f.open .dg-fb { display: block; }
+.dg-bar { height: 6px; border-radius: 4px; background: var(--line); overflow: hidden; margin-bottom: 12px; } .dg-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--violet)); transition: width .4s; }

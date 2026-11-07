@@ -122,8 +122,8 @@ async function abort() {
 
 Pages.lab = {
   title: 'Laboratório A/B', icon: 'lab', state: L,
-  render(r) {
-    root = r;
+  render(r, params = {}) {
+    root = r; if (params.pick) { L.pick = new Set(params.pick.map(String)); L.q = ''; }
     r.innerHTML = `<div class="nw"><div class="page-head"><h1>Laboratório A/B</h1><span class="sub-note">Meça antes e depois: descubra quais ajustes realmente mexem no seu PC</span></div><div id="lb-body"></div></div>`;
     paint();
     window.api.lab.state().then(async s => { L.st = s; if (s.current?.phase === 'measured') L.res = await window.api.lab.analyze({ mode: s.current.mode, before: s.current.before, after: s.current.after }); if (!L.procs.length && L.mode === 'game') await loadProcs(); paint(); });

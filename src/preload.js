@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('api', {
     history: () => ipcRenderer.invoke('pm:history'), get: id => ipcRenderer.invoke('pm:get', id), clear: () => ipcRenderer.invoke('pm:clear'), onEvent: cb => ipcRenderer.on('pm:event', (_e, ev) => cb(ev)) },
   setup: { snapshot: () => ipcRenderer.invoke('setup:snapshot'), save: a => ipcRenderer.invoke('setup:save', a), open: () => ipcRenderer.invoke('setup:open'), apps: a => ipcRenderer.invoke('setup:apps', a),
     gamemode: a => ipcRenderer.invoke('setup:gamemode', a), drivers: () => ipcRenderer.invoke('setup:drivers'), openLink: u => ipcRenderer.invoke('setup:open-link', u),
+    backup: () => ipcRenderer.invoke('setup:backup'), openPath: p => ipcRenderer.invoke('setup:open-path', p),
     pendingGet: () => ipcRenderer.invoke('setup:pending-get'), pendingSave: p => ipcRenderer.invoke('setup:pending-save', p), pendingTaskOff: () => ipcRenderer.invoke('setup:pending-task-off'), pendingClear: () => ipcRenderer.invoke('setup:pending-clear'), onEvent: cb => ipcRenderer.on('setup:event', (_e, ev) => cb(ev)) },
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),

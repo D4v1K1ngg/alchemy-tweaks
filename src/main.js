@@ -474,3 +474,8 @@ ipcMain.handle('setup:pending-save', async (_e, p) => {
 });
 ipcMain.handle('setup:pending-task-off', async () => { await schtasks(['/delete', '/tn', TASK, '/f']); return true; });
 ipcMain.handle('setup:pending-clear', async () => { try { fs.unlinkSync(pendFile()); } catch {} await schtasks(['/delete', '/tn', TASK, '/f']); return true; });
+
+// ---- checklist de backup (somente leitura) ----
+const backupm = require('./backup'); let backupPaths = new Set();
+ipcMain.handle('setup:backup', async () => { const r = await backupm.scan(); backupPaths = new Set(r.items.map(i => i.path)); log('INFO', `Checklist de backup: ${r.items.length} locais medidos`); return r; });
+ipcMain.handle('setup:open-path', (_e, p) => { if (!backupPaths.has(p)) return false; shell.showItemInFolder(p); return true; });

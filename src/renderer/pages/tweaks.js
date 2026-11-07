@@ -102,15 +102,28 @@ async function run(action) {
     if (!(await confirmModal('Aplicar tweaks?', body, 'Aplicar'))) return;
   } else if (!(await confirmModal('Reverter tweaks?', `<p>Reverter <b>${ids.length}</b> tweak(s) selecionado(s) aos valores originais.</p>`, 'Reverter'))) return;
 
+  const verb = action === 'apply' ? 'Aplicando' : 'Revertendo';
+  RUN = { verb, total: ids.length, done: 0, fails: [] };
+  Progress.open({ title: `${verb} ${ids.length} tweak${ids.length > 1 ? 's' : ''}`, total: ids.length, unit: 'Tweaks' });
   T.busy = true; T.status = {}; document.body.classList.add('busy'); updateBar(); renderList();
   const res = await window.api.run({ ids, action, restorePoint: action === 'apply' && $('#chkRestore', root)?.checked });
   T.busy = false; document.body.classList.remove('busy');
-  if (res.error) toast(res.error); else { S.applied = res.applied; toast(`${res.ok} concluído(s)${res.fail ? `, ${res.fail} com falha — veja os logs` : ''}`); }
+  if (res.error) { Progress.finish({ ok: false, title: 'Não foi possível executar', text: res.error }); }
+  else {
+    S.applied = res.applied;
+    Progress.finish({ ok: res.fail === 0, title: `${action === 'apply' ? 'Aplicação' : 'Reversão'} concluída`, text: `${res.ok} concluído(s)${res.fail ? `, ${res.fail} com falha` : ''}`, rows: RUN.fails });
+  }
+  RUN = null;
   if (root?.isConnected) { renderList(); updateBar(); }
 }
 
+// execucao em andamento (alimenta a tela de progresso)
+let RUN = null;
 window.api.onProgress(p => {
+  if (p.phase === 'stage') { if (RUN) Progress.set(/restauração/i.test(p.label) ? { label: p.label, pct: null } : { label: p.label, pct: 0, restartClock: true }); return; }
+  if (p.phase === 'begin') { if (RUN) Progress.set({ label: `${RUN.verb}: ${p.name}`, sub: `Tweak ${RUN.done + 1} de ${RUN.total} · #${p.id}` }); return; }
   S.applied = p.applied; T.status[p.id] = p.ok ? 'done' : 'fail';
+  if (RUN) { RUN.done++; if (!p.ok) RUN.fails.push({ text: `#${p.id} ${p.name}`, detail: p.error }); Progress.log(`#${p.id} ${p.name}`, p.ok, p.ok ? '' : p.error); Progress.set({ done: RUN.done }); }
   const card = root?.isConnected && root.querySelector(`.card[data-id="${p.id}"]`);
   if (card) card.replaceWith(cardFor(byId(p.id)));
 });

@@ -17,6 +17,7 @@ const psq = s => `'${String(s).replace(/'/g, "''")}'`;
 const runner = `
 function Invoke-One {
     param([string]$Id, [string]$Action, [scriptblock]$Block)
+    Write-Output ("@@BEG|$Id|$Action")
     try {
         $out = & $Block 2>&1
         foreach ($l in @($out)) { if ($l) { Write-Output ("@@OUT|" + [string]$l) } }
@@ -45,7 +46,10 @@ function execute(scriptText, onEvent) {
     let buf = '';
     const line = raw => {
       const l = raw.replace(/\r$/, '');
-      if (l.startsWith('@@RES|')) {
+      if (l.startsWith('@@BEG|')) {
+        const [, id, act] = l.split('|');
+        onEvent({ type: 'begin', id, action: act });
+      } else if (l.startsWith('@@RES|')) {
         const [, id, act, ok, ...msg] = l.split('|');
         const r = { id, action: act, ok: ok === '1', error: msg.join('|') };
         results.push(r);

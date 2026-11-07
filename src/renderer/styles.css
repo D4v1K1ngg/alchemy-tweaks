@@ -371,3 +371,33 @@ h1 { margin: 0; font-size: 20px; font-weight: 600; } h2 { margin: 0 0 8px; } h3 
 .wh-ic { width: 28px; text-align: center; color: var(--muted); } .wh-t { flex: 1; min-width: 0; } .wh-t b { display: block; } .wh-t span { font-size: 12.5px; color: var(--muted); }
 .wh-spin { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #ffffff22; border-top-color: var(--violet); animation: spin 0.8s linear infinite; }
 .wh-item small { color: var(--muted); width: 42px; text-align: right; }
+
+/* ---------- tela de progresso (anel, cronometro, tempo restante) ---------- */
+.pg-overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: #05070bcc; backdrop-filter: blur(6px); animation: rise .25s ease both; }
+[data-theme="light"] .pg-overlay { background: #1b213099; }
+.pg-card { width: min(520px, 92vw); padding: 26px 28px 22px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 30px 80px #000a; text-align: center; }
+.pg-title { margin: 0 0 14px; font-size: 18px; }
+.pg-ring { position: relative; width: 180px; height: 180px; margin: 0 auto 14px; } .pg-ring svg { width: 100%; height: 100%; }
+.pg-track { fill: none; stroke: #ffffff14; stroke-width: 12; } [data-theme="light"] .pg-track { stroke: #0000001a; }
+.pg-bar { fill: none; stroke: url(#pgg); stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset .6s ease; }
+.pg-overlay.indet .pg-ring svg { animation: spin 1.4s linear infinite; }
+.pg-overlay.done .pg-bar { stroke: var(--r-baixo); } .pg-overlay.bad .pg-bar { stroke: var(--r-exp); }
+.pg-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.pg-pct { font-size: 38px; line-height: 1; background: linear-gradient(135deg, var(--gold-2), var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pg-overlay.done .pg-pct { background: none; color: var(--r-baixo); } .pg-overlay.bad .pg-pct { color: var(--r-exp); }
+.pg-small { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.pg-label { min-height: 22px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pg-sub { min-height: 18px; font-size: 12.5px; color: var(--muted); }
+.pg-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 12px; }
+.pg-stats > div { padding: 10px 6px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); } .pg-stats span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); } .pg-stats b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.pg-log { list-style: none; margin: 0 0 10px; padding: 0; min-height: 20px; text-align: left; display: flex; flex-direction: column; gap: 3px; max-height: 118px; overflow: hidden; }
+.pg-log li { display: flex; gap: 8px; font-size: 12.5px; } .pg-log i { font-style: normal; width: 14px; flex: none; } .pg-log li.ok i { color: var(--r-baixo); } .pg-log li.err i { color: var(--r-alto); }
+.pg-log span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pg-log small { color: var(--muted); }
+.pg-actions { display: flex; justify-content: center; gap: 10px; min-height: 34px; }
+
+/* ---------- analisador de jogo ---------- */
+.pm-form { display: grid; grid-template-columns: minmax(0, 2fr) 120px minmax(0, 1.6fr) auto; gap: 12px; align-items: end; } .pm-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); } .pm-form .select, .pm-form .inp { width: 100%; }
+.pm-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; } .pm-cards .bn-card { padding: 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); } .pm-cards .v { font-size: 22px; }
+@media (max-width: 1100px) { .pm-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pm-form { grid-template-columns: 1fr 1fr; } }
+.gm-chart { height: 140px; } .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
+.pm-verdict { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); } .pm-verdict b { margin-left: 8px; } .pm-verdict p { margin: 6px 0 0; font-size: 13px; color: #b4bdd0; } [data-theme="light"] .pm-verdict p { color: #3b465c; } .pm-verdict p.s { color: var(--muted); }
+.pm-row { cursor: pointer; } .pm-row:hover { background: var(--card); } .pm-install pre { margin: 10px 0; padding: 10px 12px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); font: 12px/1.6 Consolas, monospace; }

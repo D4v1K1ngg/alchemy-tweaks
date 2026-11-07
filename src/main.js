@@ -108,15 +108,18 @@ ipcMain.handle('run', async (_e, { ids, action, restorePoint }) => {
   try {
     if (action === 'apply' && restorePoint) {
       log('INFO', 'Criando ponto de restauracao do sistema...');
+      win.webContents.send('progress', { phase: 'stage', label: 'Criando ponto de restauração do sistema…' });
       const r = await engine.createRestorePoint();
       log(r.ok ? 'OK' : 'WARN', r.ok ? 'Ponto de restauracao criado' : `Falha ao criar ponto de restauracao: ${r.out.split('\n')[0]}`);
     }
     const applied = readApplied();
     const verb = action === 'apply' ? 'Aplicado' : 'Revertido';
     let ok = 0, fail = 0;
+    win.webContents.send('progress', { phase: 'stage', label: action === 'apply' ? 'Aplicando tweaks…' : 'Revertendo tweaks…' });
     await engine.run(ids, action, ev => {
       if (ev.type === 'log') log(ev.level, ev.msg);
       else if (ev.type === 'out') log('INFO', `  ${ev.msg}`);
+      else if (ev.type === 'begin') win.webContents.send('progress', { phase: 'begin', id: ev.id, name: engine.byId.get(ev.id)?.nome, at: Date.now() });
       else {
         const name = engine.byId.get(ev.id).nome;
         if (ev.ok) {
@@ -125,7 +128,7 @@ ipcMain.handle('run', async (_e, { ids, action, restorePoint }) => {
           log('OK', `${verb}: ${ev.id} ${name}`);
         } else { fail++; log('ERROR', `Falha em ${ev.id} ${name}: ${ev.error}`); }
         writeApplied(applied);
-        win.webContents.send('progress', { id: ev.id, ok: ev.ok, applied: { ...applied } });
+        win.webContents.send('progress', { phase: 'done', id: ev.id, name, ok: ev.ok, error: ev.error, applied: { ...applied } });
       }
     });
     log(fail ? 'WARN' : 'OK', `Concluido: ${ok} ok, ${fail} falha(s)`);
@@ -366,14 +369,49 @@ ipcMain.handle('wh:verify', async (_e, { mode }) => {
     return r;
   } catch (e) { return { error: e.message }; }
 });
-ipcMain.handle('wh:repair', async (_e, { which }) => {
+ipcMain.handle('wh:pick-iso', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Selecione a ISO do Windows (mesma versão do seu sistema)', properties: ['openFile'], filters: [{ name: 'Imagem do Windows', extensions: ['iso', 'wim', 'esd'] }] });
+  return r.canceled ? null : r.filePaths[0];
+});
+ipcMain.handle('wh:repair', async (_e, { which, iso }) => {
   if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
-  if (!['image', 'files'].includes(which)) return { error: 'Reparo desconhecido.' };
+  if (!['image', 'files', 'iso'].includes(which)) return { error: 'Reparo desconhecido.' };
   try {
-    log('WARN', `Saúde do Windows: reparo "${which === 'image' ? 'DISM RestoreHealth' : 'SFC /scannow'}" iniciado`);
-    const r = await winh.repair(which, ev => win?.webContents.send('wh:event', ev));
+    log('WARN', `Saúde do Windows: reparo "${{ image: 'DISM RestoreHealth', files: 'SFC /scannow', iso: 'DISM RestoreHealth com ISO' }[which]}" iniciado`);
+    const r = await winh.repair(which, ev => win?.webContents.send('wh:event', ev), { iso });
     log(r.ok ? 'OK' : 'WARN', `Reparo ${which}: ${r.text} (${r.seconds}s)`);
     return r;
   } catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('wh:cancel', () => winh.stopCurrent());
+
+// ---- Analisador de jogo (PresentMon) ----
+const pmon = require('./presentmon');
+const pmFile = () => path.join(app.getPath('userData'), 'captures.json');
+const readCaps = () => { try { return JSON.parse(fs.readFileSync(pmFile(), 'utf8')); } catch { return []; } };
+let refreshCache = null;
+async function displayRefresh() { if (refreshCache == null) { try { refreshCache = (await diag.displayInfo())?.cur || 0; } catch { refreshCache = 0; } } return refreshCache || null; }
+ipcMain.handle('pm:status', () => ({ installed: pmon.installed(), info: pmon.installed() ? pmon.info() : null }));
+ipcMain.handle('pm:procs', async () => {
+  const known = new Set([...gmod.DEFAULT_GAMES, ...(gm?.settings.games || [])].map(g => g.toLowerCase()));
+  const list = (await pmon.listWindowed()).filter(p => !/^(explorer|claude|electron|alchemy.*|searchhost|startmenuexperiencehost|textinputhost|applicationframehost|shellexperiencehost)\.exe$/i.test(p.name));
+  return list.map(p => ({ ...p, game: known.has(p.name.toLowerCase()) })).sort((a, b) => b.game - a.game || a.name.localeCompare(b.name));
+});
+ipcMain.handle('pm:history', () => readCaps().map(({ series, ...c }) => c));
+ipcMain.handle('pm:get', (_e, id) => readCaps().find(c => c.id === id) || null);
+ipcMain.handle('pm:clear', () => { try { fs.unlinkSync(pmFile()); } catch {} return []; });
+ipcMain.handle('pm:cancel', () => pmon.stop());
+ipcMain.handle('pm:capture', async (_e, { process: proc, seconds, label }) => {
+  if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador (o PresentMon exige).' };
+  try {
+    log('INFO', `Analisador de jogo: capturando ${proc} por ${seconds}s`);
+    const r = await pmon.capture({ process: proc, seconds, refreshHz: await displayRefresh() }, ev => win?.webContents.send('pm:event', ev));
+    if (r.cancelled) { log('WARN', 'Captura cancelada'); return r; }
+    if (!r.ok) { log('WARN', `Captura sem dados: ${r.error}`); return r; }
+    const hist = readCaps(), prev = [...hist].reverse().find(c => c.process === proc) || null;
+    const rec = { id: Date.now(), label: String(label || '').slice(0, 50), ...r };
+    fs.writeFileSync(pmFile(), JSON.stringify([...hist, rec].slice(-30)));
+    log('OK', `Captura de ${proc}: ${r.fpsAvg} FPS, 1% low ${r.fps1Low}, p99 ${r.ftP99} ms — ${r.title}`);
+    return { ...rec, prev: prev && { id: prev.id, label: prev.label, at: prev.at, fpsAvg: prev.fpsAvg, fps1Low: prev.fps1Low, ftP99: prev.ftP99 } };
+  } catch (e) { return { error: e.message }; }
+});

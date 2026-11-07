@@ -20,30 +20,42 @@ function paint() {
     <div class="panel inner"><h3>1 · Reparar a imagem do Windows</h3><p class="s">Executa <code>DISM /RestoreHealth</code>: baixa do Windows Update o que estiver corrompido. Leva de 5 a 30 min e precisa de internet.</p><div class="btnrow"><button class="btn small" id="wh-r-image" ${busy || !bad ? 'disabled' : ''}>Reparar imagem</button></div></div>
     <div class="panel inner"><h3>2 · Reparar arquivos protegidos</h3><p class="s">Executa <code>sfc /scannow</code> e substitui arquivos do sistema corrompidos. Faça depois do passo 1. Leva de 5 a 15 min.</p><div class="btnrow"><button class="btn small" id="wh-r-files" ${busy || !bad ? 'disabled' : ''}>Reparar arquivos</button></div></div></div>
     ${!bad ? '<p class="s" style="margin-top:8px">Os reparos só são liberados depois que uma verificação encontrar um problema.</p>' : ''}
-    ${W.note ? `<div class="notice ${W.note.ok ? '' : 'err'}" style="margin-top:10px"><b>${esc(W.note.title)}:</b> ${esc(W.note.text)}</div>` : ''}`;
-  $('#wh-r-image', root)?.addEventListener('click', () => repair('image')); $('#wh-r-files', root)?.addEventListener('click', () => repair('files'));
+    ${W.note ? `<div class="notice ${W.note.ok ? '' : 'err'}" style="margin-top:10px"><b>${esc(W.note.title)}:</b> ${esc(W.note.text)}${W.note.needIso ? '<div class="btnrow"><button class="btn small" id="wh-r-iso">Reparar usando uma ISO do Windows…</button></div><p class="s">Baixe a ISO oficial no site da Microsoft (mesma versão e idioma do seu Windows). O app monta a ISO, usa o install.wim como fonte e desmonta no fim.</p>' : ''}</div>` : ''}`;
+  $('#wh-r-iso', root)?.addEventListener('click', repairIso); $('#wh-r-image', root)?.addEventListener('click', () => repair('image')); $('#wh-r-files', root)?.addEventListener('click', () => repair('files'));
 }
 
 async function verify(mode) {
   if (!S.admin) return toast('Execute como administrador para verificar a saúde do Windows.');
   W.res = {}; W.mode = mode; W.note = null; W.t0 = Date.now(); W.running = 'dism'; paint();
+  Progress.open({ title: mode === 'full' ? 'Verificação completa do Windows' : 'Verificação rápida do Windows', total: mode === 'full' ? 3 : 1, unit: 'Etapas', onCancel: () => window.api.wh.cancel() });
   const r = await window.api.wh.verify({ mode });
   W.running = null; W.mode = null;
-  if (r.error) toast(r.error); else if (r.cancelled) toast('Verificação cancelada.');
+  if (r.error) Progress.finish({ ok: false, title: 'Não foi possível verificar', text: r.error });
+  else if (r.cancelled) Progress.finish({ ok: false, title: 'Verificação cancelada', text: `${r.results.length} etapa(s) concluída(s) antes de cancelar.` });
+  else { const bad = r.results.filter(x => x.status === 'warn' || x.status === 'critical'); Progress.finish({ ok: !bad.length, title: 'Verificação concluída', text: bad.length ? `${bad.length} etapa(s) com problema: veja os detalhes e os reparos.` : 'Nenhum problema encontrado.', rows: bad.map(x => ({ text: x.name, detail: x.text })) }); }
   paint();
 }
 
-async function repair(which) {
-  const name = which === 'image' ? 'DISM /RestoreHealth' : 'sfc /scannow';
-  if (!(await confirmModal('Iniciar reparo?', `<p>Vai executar <b>${name}</b> no Windows.</p><p>É uma alteração no sistema: demora vários minutos, não pode ser desfeita por este app e o PC pode ficar mais lento durante o processo. O reparo só substitui arquivos do Windows que estiverem corrompidos.</p><p class="s">Não desligue o PC durante a operação. Tudo fica registrado nos logs.</p>`, 'Iniciar reparo'))) return;
+async function repair(which, iso) {
+  const names = { image: 'DISM /RestoreHealth', files: 'sfc /scannow', iso: 'DISM /RestoreHealth com a ISO' };
+  if (!(await confirmModal('Iniciar reparo?', `<p>Vai executar <b>${names[which]}</b> no Windows${iso ? `, usando <code>${esc(iso)}</code> como fonte` : ''}.</p><p>É uma alteração no sistema: demora vários minutos, não pode ser desfeita por este app e o PC pode ficar mais lento durante o processo. O reparo só substitui arquivos do Windows que estiverem corrompidos.</p><p class="s">Não desligue o PC durante a operação. Tudo fica registrado nos logs.</p>`, 'Iniciar reparo'))) return;
   W.repairing = which; W.t0 = Date.now(); W.note = null; paint();
-  const r = await window.api.wh.repair({ which });
+  Progress.open({ title: `Reparando: ${names[which]}`, unit: 'Etapas', onCancel: () => window.api.wh.cancel() });
+  const r = await window.api.wh.repair({ which, iso });
   W.repairing = null;
-  W.note = r.error ? { ok: false, title: 'Falha', text: r.error } : { ok: r.ok, title: which === 'image' ? 'DISM' : 'SFC', text: `${r.text} (${fmtSec(r.seconds)}). ${r.ok ? 'Rode a verificação de novo para confirmar.' : ''}` };
+  W.note = r.error ? { ok: false, title: 'Falha', text: r.error } : { ok: r.ok, title: names[which], text: `${r.text} (${fmtSec(r.seconds)}). ${r.ok ? 'Rode a verificação de novo para confirmar.' : ''}`, needIso: r.needIso };
+  Progress.finish({ ok: !!r.ok, title: r.ok ? 'Reparo concluído' : r.cancelled ? 'Reparo cancelado' : 'O reparo não foi concluído', text: r.error || r.text, rows: r.ok ? [] : [{ text: names[which], detail: r.error || r.text }] });
   paint();
 }
 
-window.api.wh.onEvent(ev => { if (ev.type === 'start') W.running = ev.id; if (ev.type === 'done' && ev.status) { W.res[ev.id] = ev; } if (root?.isConnected) paint(); });
+async function repairIso() { const f = await window.api.wh.pickIso(); if (f) repair('iso', f); }
+
+window.api.wh.onEvent(ev => {
+  if (ev.type === 'start') { W.running = ev.id; if (Progress.active()) Progress.set({ label: ev.label, sub: ev.total > 1 ? `Etapa ${ev.index + 1} de ${ev.total}` : '', total: ev.total, done: ev.index, pct: ev.pct ?? null, restartClock: true }); }
+  if (ev.type === 'progress' && Progress.active()) Progress.set({ pct: ev.pct, label: ev.label, sub: ev.stagePct != null ? `Etapa atual: ${Math.floor(ev.stagePct)}%` : undefined });
+  if (ev.type === 'done' && ev.status) { W.res[ev.id] = ev; Progress.log(ev.name, ev.status === 'ok' || ev.status === 'unknown', ev.status === 'ok' ? '' : ev.text); Progress.set({ done: Object.keys(W.res).length }); }
+  if (root?.isConnected) paint();
+});
 
 Pages.winhealth = {
   title: 'Saúde do Windows', icon: 'heart',

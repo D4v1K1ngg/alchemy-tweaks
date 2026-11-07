@@ -56,6 +56,11 @@ assert.strictEqual(w.interpretSfc('Windows Resource Protection found integrity v
 assert.strictEqual(w.interpretSfc('Há um reparo do sistema pendente. Reinicie o computador').status, 'unknown');
 assert.strictEqual(w.interpretChkdsk(0, '').status, 'ok'); assert.strictEqual(w.interpretChkdsk(1, '').status, 'warn'); assert.strictEqual(w.interpretChkdsk(3, 'O volume está bloqueado').status, 'unknown');
 assert.strictEqual(w.decode(Buffer.from('ok\r\n', 'utf16le')), 'ok\r\n', 'decodifica UTF-16');
+assert.strictEqual(w.lastPct('[==========================100.0%==========================]'), 100); assert.strictEqual(w.lastPct('[===  45,3%  ===]\r[====  62.0%  ====]'), 62);
+assert.strictEqual(w.lastPct('Verificação 23% concluída.'), 23); assert.strictEqual(w.lastPct('sem numero'), null); assert.strictEqual(w.lastPct('prob 250% impossivel'), null);
+assert(/ISO oficial/.test(w.explainDismError('Erro: 0x800f0915').text) && w.explainDismError('Error: 0x800f081f').code === '0x800f081f');
+assert(/dism\.log/.test(w.explainDismError('falha 0x80041234').text) && /dism\.log/.test(w.explainDismError('sem codigo').text));
+assert.strictEqual(w.decodeOem(Buffer.from([0x82, 0x87, 0xc6, 0xa0])), 'éçãá');
 console.log('parsers e regras OK');
 
 (async () => {

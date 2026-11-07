@@ -375,4 +375,10 @@ ${rec ? `<h2>Tweaks recomendados para este PC (${rec.ids.length})</h2><div class
 <p class="m">Gerado pelo Alchemy Tweaks — análise somente leitura.</p></main></body></html>`;
 }
 
-module.exports = { run, score, markdown, html, diff, AREAS, machine, disk, stability, drivers, video, windows, processes, security, network, perf };
+// taxa de atualizacao atual/maxima do monitor principal (usado pelo Analisador de jogo para reconhecer FPS colado no teto)
+async function displayInfo() {
+  const v = await ps(S_VIDEO); const [res, cur, max] = String(v?.info || '').split('|');
+  return v ? { res, cur: Number(cur) || null, max: Number(max) || null } : null;
+}
+
+module.exports = { displayInfo, run, score, markdown, html, diff, AREAS, machine, disk, stability, drivers, video, windows, processes, security, network, perf };

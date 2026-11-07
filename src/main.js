@@ -46,19 +46,41 @@ function createWindow() {
     width: 1280, height: 820, minWidth: 980, minHeight: 640,
     backgroundColor: '#0b0d12', title: 'Alchemy Tweaks',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0b0d12', symbolColor: '#c9d1e0', height: 40 },
+    titleBarOverlay: { color: '#0a0c11', symbolColor: '#c9d1e0', height: 40 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.on('resize', () => syncTitlebar());
 }
+
+// A faixa dos botoes minimizar/maximizar/fechar e desenhada pelo Windows por cima da pagina; sem acertar a cor ela vira um retangulo
+// escuro no tema claro. Le a cor real da pagina logo atras dela (inclui o brilho do fundo) e escolhe o simbolo claro ou escuro.
+let tbTimer = null;
+function syncTitlebar(delay = 120) {
+  clearTimeout(tbTimer);
+  tbTimer = setTimeout(async () => {
+    try {
+      if (!win || win.isDestroyed() || process.platform !== 'win32') return;
+      const w = win.getContentSize()[0];
+      const img = await win.webContents.capturePage({ x: Math.max(0, w - 120), y: 4, width: 12, height: 12 });
+      const b = img.toBitmap(); if (b.length < 4) return;
+      const [B, G, R] = [b[0], b[1], b[2]], hex = '#' + [R, G, B].map(v => v.toString(16).padStart(2, '0')).join('');
+      const lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255;
+      if (process.env.ALCHEMY_TB_DEBUG) console.log('TB', hex, lum.toFixed(2));
+      win.setTitleBarOverlay({ color: hex, symbolColor: lum > 0.55 ? '#2b3345' : '#c9d1e0', height: 40 });
+    } catch {}
+  }, delay);
+}
+ipcMain.handle('titlebar:sync', () => { syncTitlebar(180); return true; });
 
 app.whenReady().then(() => {
   fs.mkdirSync(logDir(), { recursive: true });
   logFile = path.join(logDir(), new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19) + '.log');
   createWindow();
   win.webContents.once('did-finish-load', () => {
+    syncTitlebar(700);
     log('INFO', `Sessao iniciada — ${engine.tweaks.length} tweaks, admin=${isAdmin()}`);
     // captura de tela para testes: ALCHEMY_SHOT=arquivo.png npm start
     if (process.env.ALCHEMY_SHOT) setTimeout(async () => {

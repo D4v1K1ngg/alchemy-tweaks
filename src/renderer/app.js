@@ -34,7 +34,7 @@ function addLog(line) {
   $('#adminChip').textContent = d.admin ? 'Administrador' : 'Sem administrador';
   $('#adminBanner').hidden = d.admin;
   $('#btnAdmin').onclick = () => window.api.relaunchAdmin();
-  $('#btnTheme').onclick = () => { Theme.toggle(); $('#themeLabel').textContent = Theme.current() === 'light' ? 'Tema escuro' : 'Tema claro'; if (current === 'network') drawSoon(); };
+  $('#btnTheme').onclick = () => { Theme.toggle(); window.api.syncTitlebar(); $('#themeLabel').textContent = Theme.current() === 'light' ? 'Tema escuro' : 'Tema claro'; if (current === 'network') drawSoon(); };
   $('#themeLabel').textContent = Theme.current() === 'light' ? 'Tema escuro' : 'Tema claro';
   $('#btnLogs').onclick = () => ($('#logPanel').hidden = !$('#logPanel').hidden);
   $('#btnCloseLogs').onclick = () => ($('#logPanel').hidden = true);

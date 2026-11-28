@@ -90,6 +90,9 @@ function syncTitlebar(delay = 120) {
 }
 ipcMain.handle('titlebar:sync', () => { syncTitlebar(180); return true; });
 
+// segunda abertura (ex.: com o app na bandeja): encerra esta e traz a primeira para a frente
+if (!app.requestSingleInstanceLock()) { app.exit(0); }
+
 app.whenReady().then(() => {
   fs.mkdirSync(logDir(), { recursive: true });
   logFile = path.join(logDir(), new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19) + '.log');
@@ -118,6 +121,7 @@ app.whenReady().then(() => {
 });
 // nos ganchos de teste: sai de vez mesmo que algo segure o encerramento normal
 const quitSoon = () => { app.quit(); setTimeout(() => app.exit(0), 6000); };
+app.on('second-instance', () => showWin());
 app.on('window-all-closed', () => { if (app.isQuitting || !tray || !(inTray || overlay?.enabled || gm?.settings.enabled)) app.quit(); });
 
 let liveTimer = null;
@@ -536,7 +540,8 @@ ipcMain.handle('setup:pending-save', async (_e, p) => {
   const first = !readPending();
   fs.writeFileSync(pendFile(), JSON.stringify(p));
   if (first && isAdmin()) {
-    const cmd = `"${process.execPath}"${app.isPackaged ? '' : ` "${app.getAppPath()}"`}`;
+    const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+    const cmd = `"${exe}"${app.isPackaged ? '' : ` "${app.getAppPath()}"`}`;
     log((await schtasks(['/create', '/tn', TASK, '/sc', 'ONLOGON', '/rl', 'HIGHEST', '/f', '/tr', cmd])) ? 'INFO' : 'WARN', 'Retomada do plano após reinício: tarefa de logon criada');
   }
   return true;

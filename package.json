@@ -11,9 +11,48 @@
     "screens": "node tools/screens.js",
     "get-sensors": "node tools/get-lhm.js",
     "get-presentmon": "node tools/get-presentmon.js",
-    "test": "node tools/check.js && node tools/test-apps.js && node tools/test-advanced.js && node tools/test-firewall.js && node tools/test-patches.js && node tools/test-recommend.js && node tools/test-housekeeping.js && node tools/test-diagnostics.js && node tools/test-sensors.js && node tools/test-gamemode.js && node tools/test-lhm.js && node tools/test-audit.js && node tools/test-presentmon.js && node tools/test-setup.js && node tools/test-lab.js && node tools/test-games.js && node tools/test-overlay.js"
+    "test": "node tools/check.js && node tools/test-apps.js && node tools/test-advanced.js && node tools/test-firewall.js && node tools/test-patches.js && node tools/test-recommend.js && node tools/test-housekeeping.js && node tools/test-diagnostics.js && node tools/test-sensors.js && node tools/test-gamemode.js && node tools/test-lhm.js && node tools/test-audit.js && node tools/test-presentmon.js && node tools/test-setup.js && node tools/test-lab.js && node tools/test-games.js && node tools/test-overlay.js",
+    "dist": "electron-builder --win"
   },
   "devDependencies": {
     "electron": "^33.0.0"
+  },
+  "author": "Davi",
+  "build": {
+    "appId": "com.alchemytweaks.app",
+    "productName": "Alchemy Tweaks",
+    "electronDist": "node_modules/electron/dist",
+    "electronVersion": "33.4.11",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "data/**/*",
+      "assets/**/*",
+      "vendor/**/*",
+      "package.json"
+    ],
+    "asar": false,
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png",
+      "requestedExecutionLevel": "requireAdministrator"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "AlchemyTweaks-Setup-${version}.exe",
+      "shortcutName": "Alchemy Tweaks"
+    },
+    "portable": {
+      "artifactName": "AlchemyTweaks-Portatil-${version}.exe"
+    }
   }
 }

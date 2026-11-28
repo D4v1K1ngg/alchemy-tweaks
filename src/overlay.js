@@ -22,7 +22,7 @@ function cpuSampler() {
 }
 
 function createOverlay({ load, save, isAdmin, preferred, log, onChange }) {
-  let settings = core.sanitize(load()), win = null, timer = null, pm = null, smi = null, meter = null, gpu = null, fpsNote = '', hotkeyOk = false, box = { width: 200, height: 160 };
+  let settings = core.sanitize(load()), win = null, timer = null, pm = null, smi = null, meter = null, gpu = null, fpsNote = '', hotkeyOk = false, bound = null, box = { width: 200, height: 160 };
   const cpu = cpuSampler();
 
   // pede ao PresentMon que feche a sessao de rastreamento (tambem encerra uma copia que tenha ficado orfa apos queda do app)
@@ -101,8 +101,9 @@ function createOverlay({ load, save, isAdmin, preferred, log, onChange }) {
   }
 
   function bindHotkey() {
-    globalShortcut.unregisterAll();
+    if (bound) globalShortcut.unregister(bound);
     try { hotkeyOk = globalShortcut.register(settings.hotkey, () => set({ enabled: !settings.enabled })); } catch { hotkeyOk = false; }
+    bound = hotkeyOk ? settings.hotkey : null;
     if (!hotkeyOk) log('WARN', `Overlay: o atalho ${settings.hotkey} já está em uso por outro programa`);
   }
 
@@ -123,9 +124,9 @@ function createOverlay({ load, save, isAdmin, preferred, log, onChange }) {
 
   return {
     init() { bindHotkey(); if (settings.enabled) show(); else closeSession(); },
-    set, status, shutdown() { globalShortcut.unregisterAll(); hide(); },
+    set, status, shutdown() { if (bound) globalShortcut.unregister(bound); hide(); },
     get enabled() { return settings.enabled; }, get window() { return win; },
   };
 }
 
-module.exports = { createOverlay, SESSION };
+module.exports = { createOverlay, cpuSampler, SESSION };

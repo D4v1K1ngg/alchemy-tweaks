@@ -58,7 +58,7 @@ function createWindow() {
   // destruida para liberar memoria (a nao ser que haja uma operacao em andamento na tela); ela volta pelo icone da bandeja.
   win.on('close', e => {
     if (app.isQuitting || !tray) return;
-    if (overlay?.enabled) { e.preventDefault(); win.hide(); releaseWindow(); }
+    if (overlay?.enabled || recorder?.busy || recorder?.settings.keepInTray) { e.preventDefault(); win.hide(); releaseWindow(); }
     else if (gm?.settings.enabled) { e.preventDefault(); win.hide(); }
   });
   const mine = win; win.on('closed', () => { if (win === mine) win = null; });
@@ -122,7 +122,7 @@ app.whenReady().then(() => {
 // nos ganchos de teste: sai de vez mesmo que algo segure o encerramento normal
 const quitSoon = () => { app.quit(); setTimeout(() => app.exit(0), 6000); };
 app.on('second-instance', () => showWin());
-app.on('window-all-closed', () => { if (app.isQuitting || !tray || !(inTray || overlay?.enabled || gm?.settings.enabled)) app.quit(); });
+app.on('window-all-closed', () => { if (app.isQuitting || !tray || !(inTray || overlay?.enabled || gm?.settings.enabled || recorder?.busy)) app.quit(); });
 
 let liveTimer = null;
 ipcMain.handle('init', () => {
@@ -350,6 +350,10 @@ ipcMain.handle('hw:latency', async (_e, { seconds }) => {
 });
 ipcMain.handle('hw:cancel', () => sensors.stopCurrent());
 
+const capcore = require('./capture-core');
+const { createRecorder } = require('./recorder');
+let recorder = null, recBusy = false;
+
 // ---- overlay em jogo (comandado pela bandeja, pelo atalho ou pela aba Overlay) ----
 const { createOverlay } = require('./overlay');
 let overlay = null;
@@ -403,6 +407,7 @@ function refreshTray() {
     { label: 'Modo Jogo automático', type: 'checkbox', checked: s.enabled, click: m => { gm.setSettings({ ...gm.settings, enabled: m.checked }); gmSave(); gmPush({ type: 'settings' }); } },
     { type: 'separator' },
     ...overlayMenu(),
+    ...(recorder ? [{ label: `${recorder.busy ? 'Parar captura' : 'Capturar desempenho'} (${recorder.settings.hotkey.replace('Control', 'Ctrl')})`, click: () => recorder.toggle() }] : []),
     { type: 'separator' },
     { label: 'Sair', click: () => { app.isQuitting = true; app.quit(); } },
   ]));
@@ -419,10 +424,19 @@ app.whenReady().then(() => {
     isAdmin, preferred: () => gm?.session?.game || null, log,
     onChange: () => { refreshTray(); win?.webContents.send('overlay:changed', overlay.status()); },
   });
-  overlay.init(); refreshTray();
+  overlay.init();
+  const capCfg = path.join(app.getPath('userData'), 'capture.json');
+  recorder = createRecorder({
+    dir: app.getPath('userData'),
+    load: () => { try { return JSON.parse(fs.readFileSync(capCfg, 'utf8')); } catch { return {}; } },
+    save: s => { try { fs.writeFileSync(capCfg, JSON.stringify(s, null, 2)); } catch {} },
+    isAdmin, preferred: () => gm?.session?.game || null, refreshHz: displayRefresh, log,
+    onState: st => { win?.webContents.send('rec:state', st); if (st.busy !== recBusy) { recBusy = st.busy; refreshTray(); } },
+  });
+  recorder.init(); refreshTray();
 });
 // ao sair no meio de uma sessao, restaura tudo (inclusive o plano de energia, que e assincrono) antes de fechar de verdade
-app.on('before-quit', e => { app.isQuitting = true; overlay?.shutdown(); lhmod.stopAll(); gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
+app.on('before-quit', e => { app.isQuitting = true; recorder?.shutdown(); overlay?.shutdown(); lhmod.stopAll(); gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
 
 ipcMain.handle('gm:get', () => ({ settings: gm.settings, status: gm.status(), defaults: { games: gmod.DEFAULT_GAMES, reduce: gmod.DEFAULT_REDUCE } }));
 ipcMain.handle('gm:set', (_e, s) => { gm.setSettings(s); gmSave(); refreshTray(); return gm.settings; });
@@ -460,8 +474,6 @@ ipcMain.handle('wh:cancel', () => winh.stopCurrent());
 
 // ---- Analisador de jogo (PresentMon) ----
 const pmon = require('./presentmon');
-const pmFile = () => path.join(app.getPath('userData'), 'captures.json');
-const readCaps = () => { try { return JSON.parse(fs.readFileSync(pmFile(), 'utf8')); } catch { return []; } };
 let refreshCache = null;
 async function displayRefresh() { if (refreshCache == null) { try { refreshCache = (await diag.displayInfo())?.cur || 0; } catch { refreshCache = 0; } } return refreshCache || null; }
 ipcMain.handle('pm:status', () => ({ installed: pmon.installed(), info: pmon.installed() ? pmon.info() : null }));
@@ -470,23 +482,30 @@ ipcMain.handle('pm:procs', async () => {
   const list = (await pmon.listWindowed()).filter(p => !/^(explorer|claude|electron|alchemy.*|searchhost|startmenuexperiencehost|textinputhost|applicationframehost|shellexperiencehost)\.exe$/i.test(p.name));
   return list.map(p => ({ ...p, game: known.has(p.name.toLowerCase()) })).sort((a, b) => b.game - a.game || a.name.localeCompare(b.name));
 });
-ipcMain.handle('pm:history', () => readCaps().map(({ series, ...c }) => c));
-ipcMain.handle('pm:get', (_e, id) => readCaps().find(c => c.id === id) || null);
-ipcMain.handle('pm:clear', () => { try { fs.unlinkSync(pmFile()); } catch {} return []; });
-ipcMain.handle('pm:cancel', () => pmon.stop());
-ipcMain.handle('pm:capture', async (_e, { process: proc, seconds, label }) => {
-  if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador (o PresentMon exige).' };
-  try {
-    log('INFO', `Analisador de jogo: capturando ${proc} por ${seconds}s`);
-    const r = await pmon.capture({ process: proc, seconds, refreshHz: await displayRefresh() }, ev => win?.webContents.send('pm:event', ev));
-    if (r.cancelled) { log('WARN', 'Captura cancelada'); return r; }
-    if (!r.ok) { log('WARN', `Captura sem dados: ${r.error}`); return r; }
-    const hist = readCaps(), prev = [...hist].reverse().find(c => c.process === proc) || null;
-    const rec = { id: Date.now(), label: String(label || '').slice(0, 50), ...r };
-    fs.writeFileSync(pmFile(), JSON.stringify([...hist, rec].slice(-30)));
-    log('OK', `Captura de ${proc}: ${r.fpsAvg} FPS, 1% low ${r.fps1Low}, p99 ${r.ftP99} ms — ${r.title}`);
-    return { ...rec, prev: prev && { id: prev.id, label: prev.label, at: prev.at, fpsAvg: prev.fpsAvg, fps1Low: prev.fps1Low, ftP99: prev.ftP99 } };
-  } catch (e) { return { error: e.message }; }
+ipcMain.handle('pm:history', () => recorder.history());
+
+// ---- gravador de desempenho (atalho global + historico de capturas) ----
+ipcMain.handle('rec:get', () => recorder.status());
+ipcMain.handle('rec:set', (_e, patch) => recorder.set(patch || {}));
+ipcMain.handle('rec:start', (_e, a) => { recorder.start(a || {}); return recorder.status(); });
+ipcMain.handle('rec:stop', () => { recorder.stop(); return true; });
+ipcMain.handle('rec:cancel', () => { recorder.cancel(); return true; });
+ipcMain.handle('cap:list', () => recorder.history());
+ipcMain.handle('cap:get', (_e, id) => recorder.get(id));
+ipcMain.handle('cap:delete', (_e, ids) => recorder.remove([].concat(ids)));
+ipcMain.handle('cap:rename', (_e, { id, name, note }) => recorder.rename(id, name, note));
+ipcMain.handle('cap:export', async (_e, { id, type, data }) => {
+  const rec = recorder.get(id); if (!rec) return { error: 'Captura não encontrada.' };
+  const types = { csv: ['CSV (todos os quadros)', 'csv'], html: ['Relatório HTML', 'html'], png: ['Imagem do gráfico', 'png'] }, t = types[type]; if (!t) return { error: 'Formato inválido.' };
+  if (type === 'csv' && !recorder.csvPath(id)) return { error: 'Esta captura não tem o CSV bruto (médias e capturas antigas não guardam).' };
+  if (type === 'png' && !/^data:image\/png;base64,/.test(String(data))) return { error: 'Imagem inválida.' };
+  const safe = rec.name ? rec.name.replace(/[^\p{L}\p{N} ._-]+/gu, '-').trim().slice(0, 60) : `captura-${id}`;
+  const r = await dialog.showSaveDialog(win, { title: 'Exportar captura', defaultPath: `${safe}.${t[1]}`, filters: [{ name: t[0], extensions: [t[1]] }] });
+  if (r.canceled) return { canceled: true };
+  if (type === 'csv') fs.copyFileSync(recorder.csvPath(id), r.filePath);
+  else if (type === 'html') fs.writeFileSync(r.filePath, capcore.report(rec), 'utf8');
+  else fs.writeFileSync(r.filePath, Buffer.from(String(data).split(',')[1], 'base64'));
+  return { path: r.filePath };
 });
 
 // ---- Perfil pessoal / Configurar este PC ----

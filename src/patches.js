@@ -2,16 +2,17 @@
 //  - evidencia por tweak (real / small / none / harmful) e ajuste dos perfis para nao conter placebo nem itens perigosos;
 //  - reversoes erradas do original corrigidas (#17, #46, #80, #110);
 //  - tweaks novos (140+), todos com snapshot do valor original.
+const { NAMES, CATS, DUP, SAME, TEXTS } = require('./catalog');
 const q = s => `'${String(s).replace(/'/g, "''")}'`;
 
 // ---------- evidencia ----------
 const EVIDENCE = {
   // sem efeito mensuravel no Windows 10/11 (chaves ignoradas, recursos removidos ou nunca documentados)
-  none: ['150', '04', '15', '16', '17', '21', '22', '23', '24', '30', '39', '46', '48', '76', '115'],
+  none: ['98', '150', '04', '15', '16', '17', '21', '22', '23', '24', '30', '39', '46', '48', '76', '115'],
   // funciona, mas o ganho e pequeno ou depende de hardware/jogo
   small: ['149', '151', '01', '07', '08', '10', '12', '14', '19', '20', '25', '26', '29', '44', '77', '78', '82', '83', '84'],
   // piora seguranca, diagnostico ou compatibilidade sem ganho que compense
-  harmful: ['28', '80', '81', '88', '106', '109', '110'],
+  harmful: ['54', '97', '108', '28', '80', '81', '88', '106', '109', '110'],
 };
 const EVIDENCE_NOTE = {
   none: 'Sem efeito mensurável no Windows 10/11: a chave é ignorada, o recurso foi removido ou nunca foi documentado. Fica disponível só por compatibilidade.',
@@ -155,14 +156,14 @@ const NEW_TWEAKS = [
     ...dnsTweak('148', ['8.8.8.8', '8.8.4.4']), risk: 'BAIXO RISCO', riskMsg: 'Só troca os servidores DNS do adaptador ativo; a reversão volta ao DNS anterior (ou ao automático). Redes corporativas com nomes internos podem deixar de resolver.',
     benefit: 'Alternativa ao Cloudflare: resolução de nomes mais rápida quando o DNS do roteador é lento.', evidence: 'small' },
   { id: '149', cat: 'Otimizacao', nome: 'Fechamento rápido de apps e do Windows', desc: 'AutoEndTasks, HungAppTimeout, WaitToKillAppTimeout e WaitToKillServiceTimeout menores: desligar e fechar apps travados fica mais rápido',
-    ...regTweak('149', [{ path: 'HKCU:\Control Panel\Desktop', name: 'AutoEndTasks', type: 'String', data: '1' }, { path: 'HKCU:\Control Panel\Desktop', name: 'HungAppTimeout', type: 'String', data: '4000' }, { path: 'HKCU:\Control Panel\Desktop', name: 'WaitToKillAppTimeout', type: 'String', data: '5000' }, { path: 'HKLM:\SYSTEM\CurrentControlSet\Control', name: 'WaitToKillServiceTimeout', type: 'String', data: '2000' }]),
+    ...regTweak('149', [{ path: 'HKCU:\\Control Panel\\Desktop', name: 'AutoEndTasks', type: 'String', data: '1' }, { path: 'HKCU:\\Control Panel\\Desktop', name: 'HungAppTimeout', type: 'String', data: '4000' }, { path: 'HKCU:\\Control Panel\\Desktop', name: 'WaitToKillAppTimeout', type: 'String', data: '5000' }, { path: 'HKLM:\\SYSTEM\\CurrentControlSet\\Control', name: 'WaitToKillServiceTimeout', type: 'String', data: '2000' }]),
     risk: 'MODERADO', riskMsg: 'Ao desligar, apps abertos são fechados sem perguntar (AutoEndTasks): trabalho não salvo pode ser perdido. Apps lentos para responder também são encerrados mais cedo.',
     benefit: 'Desligar e reiniciar mais rápido. Não aumenta FPS.', evidence: 'small' },
   { id: '150', cat: 'Otimizacao', nome: 'Dicas do mouse instantâneas (MouseHoverTime=0)', desc: 'Zera o tempo de espera do mouse parado sobre um item (tooltips e destaques aparecem na hora)',
-    ...regTweak('150', [{ path: 'HKCU:\Control Panel\Mouse', name: 'MouseHoverTime', type: 'String', data: '0' }]),
+    ...regTweak('150', [{ path: 'HKCU:\\Control Panel\\Mouse', name: 'MouseHoverTime', type: 'String', data: '0' }]),
     risk: 'BAIXO RISCO', riskMsg: 'Só muda a interface: dicas e destaques passam a aparecer imediatamente, o que pode parecer agitado.', benefit: 'Ajuste visual da interface. Não afeta jogos nem entrada de mouse dentro deles.', evidence: 'none' },
   { id: '151', cat: 'Otimizacao', nome: 'Desativar MPO (DisableMultiplaneOverlay)', desc: 'Variante por driver gráfico para desligar Multiplane Overlay (além do OverlayTestMode do tweak 12); requer reiniciar',
-    ...regTweak('151', [{ path: 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers', name: 'DisableMultiplaneOverlay', type: 'DWord', data: 1 }]),
+    ...regTweak('151', [{ path: 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers', name: 'DisableMultiplaneOverlay', type: 'DWord', data: 1 }]),
     risk: 'BAIXO RISCO', riskMsg: 'Desliga um recurso de composição de vídeo. Pode aumentar levemente o uso de GPU em vídeo/janelas. Reversível.', benefit: 'Resolve flicker e travadas com alguns drivers e monitores de alta taxa. O efeito depende do driver: meça no Laboratório A/B.', evidence: 'small' },
 ];
 
@@ -202,6 +203,11 @@ if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado
   // UAC: restaura o padrao real do Windows (5) e guarda snapshot
   Object.assign(byId.get('110'), regTweak('110', [{ path: 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', name: 'ConsentPromptBehaviorAdmin', type: 'DWord', data: 0 }]));
 
+  // #04: a reversao do original esquecia o ValueMax gravado no core parking (padrao do Windows: 100)
+  byId.get('04').remove += `\nreg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerSettings\\54533251-82be-4824-96c1-47b60b740d00\\0cc5b647-c1df-4637-891a-dec35c318583" /v "ValueMax" /t REG_DWORD /d 100 /f 2>$null | Out-Null`;
+  // #105: "*HP*" casava com qualquer app com "hp" no nome; agora so pacotes dos proprios fabricantes
+  byId.get('105').apply = ['DellInc.*', 'AD2F1837.*', 'E046963F.*', 'B9ECED6F.*'].map(n => `Get-AppxPackage ${q(n)} -EA SilentlyContinue | Remove-AppxPackage -EA SilentlyContinue`).join('\n');
+
   // evidencia + notas
   for (const t of tweaks) {
     for (const k of ['nome', 'desc', 'riskMsg', 'benefit']) t[k] = accent(t[k]);
@@ -213,10 +219,22 @@ if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado
   // novos tweaks
   for (const n of NEW_TWEAKS) { tweaks.push({ ...n, evidenceNote: EVIDENCE_NOTE[n.evidence] || '' }); }
 
+  // nomes, categorias e repetidos revisados
+  const catOf = {};
+  for (const [cat, ids] of Object.entries(CATS)) ids.split(' ').forEach(id => (catOf[id] = cat));
+  for (const t of tweaks) {
+    const [nome, desc] = NAMES[t.id] || [];
+    if (nome) t.nome = nome;
+    if (desc) t.desc = desc;
+    Object.assign(t, TEXTS[t.id]);
+    t.cat = catOf[t.id];
+    if (DUP[t.id]) t.dup = DUP[t.id];
+  }
+
   // perfis: nada de placebo/perigoso; itens de troca de conforto so manualmente
   const drop = new Set([...EVIDENCE.none, ...EVIDENCE.harmful, ...MANUAL_ONLY]);
   const out = {};
-  for (const [name, ids] of Object.entries(profiles)) out[name] = ids.filter(id => name === 'Leve' ? !EVIDENCE.none.includes(id) && !EVIDENCE.harmful.includes(id) : !drop.has(id));
+  for (const [name, ids] of Object.entries(profiles)) out[name] = [...new Set(ids.map(id => SAME[id] || id))].filter(id => !DUP[id]).filter(id => name === 'Leve' ? !EVIDENCE.none.includes(id) && !EVIDENCE.harmful.includes(id) : !drop.has(id));
   const add = (name, ids) => ids.forEach(id => !out[name].includes(id) && out[name].push(id));
   add('Leve', ['140']); add('Agressivo', ['140', '141', '143']);
   add('E-sport', ['140', '141', '143', '144', '146']); add('Competitivo', ['140', '141', '143', '144', '145', '146']);

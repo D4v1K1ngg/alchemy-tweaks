@@ -1,12 +1,25 @@
 // Shell: navegacao, logs, banner de admin e metricas ao vivo.
 let current = null;
+const SECTIONS = [
+  ['Início', 'home', ['home']], ['Diagnóstico', 'diag', ['diag']], ['Tweaks', 'tweaks', ['tweaks']],
+  ['Jogos', 'joy', ['games', 'gamemode', 'overlay']], ['Desempenho', 'fps', ['game', 'lab', 'bench', 'hardware']],
+  ['Rede e USB', 'net', ['network', 'usb', 'advanced']], ['Manutenção', 'clean', ['cleanup', 'winhealth', 'apps', 'setup']], ['Ajuda', 'docs', ['docs']],
+];
+const lastTab = {};   // cada secao volta na ultima aba aberta
+function drawTabs(name) {
+  const sec = SECTIONS.find(s => s[2].includes(name)), bar = $('#tabs');
+  document.querySelectorAll('.nav-item[data-sec]').forEach(b => b.classList.toggle('active', b.dataset.sec === sec?.[0]));
+  if (sec) lastTab[sec[0]] = name;
+  bar.hidden = !sec || sec[2].length < 2;
+  bar.replaceChildren(...(bar.hidden ? [] : sec[2].map(n => { const b = el('button', 'tab' + (n === name ? ' active' : ''), esc(Pages[n].title)); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', n === name); b.onclick = () => go(n); return b; })));
+}
 const drawSoon = () => go('network');
 
 go = (name, params) => {
   if (!Pages[name]) return;
   Pages[current]?.destroy?.();
   current = name;
-  document.querySelectorAll('.nav-item[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === name));
+  drawTabs(name);
   const page = $('#page'); page.replaceChildren();
   const root = el('div', 'page-in'); page.append(root);
   Pages[name].render(root, params);
@@ -25,11 +38,10 @@ function addLog(line) {
   S.resume = d.resume; Object.assign(S, { tweaks: d.tweaks, profiles: d.profiles, applied: d.applied, admin: d.admin, version: d.version });
   S.logs = d.logs || [];
 
-  const GROUPS = [['Visão geral', ['home', 'setup', 'diag', 'hardware']], ['Otimizar', ['tweaks', 'games', 'gamemode', 'overlay', 'game', 'lab', 'network', 'usb', 'advanced']], ['Manutenção', ['apps', 'cleanup', 'winhealth', 'bench']], ['Ajuda', ['docs']]];
-  $('#nav').append(...GROUPS.flatMap(([label, pages]) => [el('div', 'nav-group', esc(label)), ...pages.map(n => {
-    const b = el('button', 'nav-item', `${icon(Pages[n].icon)}<span>${Pages[n].title}</span>`);
-    b.dataset.page = n; b.onclick = () => go(n); return b;
-  })]));
+  $('#nav').append(...SECTIONS.map(([title, ic, pages]) => {
+    const b = el('button', 'nav-item', `${icon(ic)}<span>${title}</span>`);
+    b.dataset.sec = title; b.onclick = () => go(lastTab[title] || pages[0]); return b;
+  }));
   $('#adminChip').className = 'chip ' + (d.admin ? 'ok' : 'warn');
   $('#adminChip').textContent = d.admin ? 'Administrador' : 'Sem administrador';
   $('#adminBanner').hidden = d.admin;

@@ -1,7 +1,6 @@
 (() => {
 const RISK = { 'ALTO RISCO': 'r-alto', 'EXPERIMENTAL': 'r-exp', 'MODERADO': 'r-mod', 'BAIXO RISCO': 'r-baixo' };
 const D = { q: '', risk: 'all', open: new Set() };
-const CAT = { Otimizacao: 'Otimização', Privacidade: 'Privacidade', GPEdit: 'Políticas', Servicos: 'Serviços', Alchemy: 'Alchemy', Rede: 'Rede', Limpeza: 'Limpeza', Outros: 'Outros' };
 let root;
 
 // Mostra o que o tweak realmente executa: comandos de aplicar e de reverter, sem o ruido de redirecionamento.

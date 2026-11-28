@@ -1,22 +1,24 @@
 (() => {
-const CAT_LABEL = { Otimizacao: 'Otimização', Privacidade: 'Privacidade', GPEdit: 'Políticas', Servicos: 'Serviços', Alchemy: 'Alchemy', Rede: 'Rede', Limpeza: 'Limpeza', Outros: 'Outros' };
+const CATS = ['Desempenho', 'Rede', 'Privacidade', 'Aparência', 'Serviços', 'Limpeza'];
 const RISK = { 'ALTO RISCO': ['r-alto', 'Alto risco'], 'EXPERIMENTAL': ['r-exp', 'Experimental'], 'MODERADO': ['r-mod', 'Moderado'], 'BAIXO RISCO': ['r-baixo', 'Baixo risco'] };
 const EVID = { none: ['ev-none', 'Sem efeito comprovado'], small: ['ev-small', 'Ganho pequeno'], harmful: ['ev-harm', 'Não recomendado'] };
 const RISK_ORDER = ['ALTO RISCO', 'EXPERIMENTAL', 'MODERADO', 'BAIXO RISCO'];
 
 // selecao e filtros sobrevivem a troca de pagina
-const T = { cat: 'all', filter: 'all', q: '', sel: new Set(), busy: false, status: {} };
+const T = { cat: 'all', filter: 'all', q: '', sel: new Set(), busy: false, status: {}, all: false };
+// ocultos por padrao: repetidos, sem efeito e nao recomendados (a busca, os filtros e o que ja esta aplicado continuam aparecendo)
+const hidden = t => (t.dup || t.evidence === 'none' || t.evidence === 'harmful') && !S.applied[t.id];
+const listed = () => S.tweaks.filter(t => T.all || !hidden(t));
 const byId = id => S.tweaks.find(t => t.id === id);
 let root;
 
 function visible() {
   const q = T.q.trim().toLowerCase();
-  return S.tweaks.filter(t => {
+  return (q || T.filter !== 'all' ? S.tweaks : listed()).filter(t => {
     if (T.cat !== 'all' && t.cat !== T.cat) return false;
     if (T.filter === 'applied' && !S.applied[t.id]) return false;
     if (T.filter === 'selected' && !T.sel.has(t.id)) return false;
     if (RISK[T.filter] && t.risk !== T.filter) return false;
-    if (T.filter.startsWith('ev:') && t.evidence !== T.filter.slice(3)) return false;
     return !q || `${t.id} ${t.nome} ${t.desc} ${t.risk} ${t.riskMsg} ${t.benefit}`.toLowerCase().includes(q);
   });
 }
@@ -26,9 +28,9 @@ function cardFor(t) {
   const c = el('div', 'card' + (T.sel.has(t.id) ? ' sel' : '') + (T.status[t.id] ? ' ' + T.status[t.id] : ''));
   c.dataset.id = t.id;
   c.innerHTML = `<div class="info">
-      <div class="row"><span class="name">${esc(t.nome)}</span><span class="badge ${rc}">${rl}</span>${EVID[t.evidence] ? `<span class="badge ${EVID[t.evidence][0]}" title="${esc(t.evidenceNote)}">${EVID[t.evidence][1]}</span>` : ''}${S.applied[t.id] ? '<span class="badge applied">Aplicado</span>' : ''}<span class="id">#${t.id}</span></div>
+      <div class="row"><span class="name">${esc(t.nome)}</span>${t.risk === 'BAIXO RISCO' ? '' : `<span class="badge ${rc}">${rl}</span>`}${EVID[t.evidence] ? `<span class="badge ${EVID[t.evidence][0]}" title="${esc(t.evidenceNote)}">${EVID[t.evidence][1]}</span>` : ''}${S.applied[t.id] ? '<span class="badge applied">Aplicado</span>' : ''}${t.dup ? `<span class="badge ev-none">Repetido do #${t.dup}</span>` : ''}</div>
       <p class="desc">${esc(t.desc)}</p>
-      <div class="more"><div><b>Risco:</b> ${esc(t.riskMsg)}</div><div style="margin-top:4px"><b>Benefício:</b> ${esc(t.benefit)}</div>${t.evidenceNote ? `<div style="margin-top:4px"><b>Evidência:</b> ${esc(t.evidenceNote)}</div>` : ''}</div>
+      <div class="more"><div><b>Risco (${rl.toLowerCase()}):</b> ${esc(t.riskMsg)}</div><div style="margin-top:4px"><b>Benefício:</b> ${esc(t.benefit)}</div>${t.evidenceNote ? `<div style="margin-top:4px"><b>Evidência:</b> ${esc(t.evidenceNote)}</div>` : ''}<div class="s" style="margin-top:4px">Tweak #${t.id}</div></div>
     </div><button class="expand" title="Detalhes">⌄</button><span class="switch" role="switch"></span>`;
   c.querySelector('.expand').onclick = e => { e.stopPropagation(); c.classList.toggle('open'); };
   c.onclick = () => { if (T.busy) return; toggle(t.id); c.classList.toggle('sel', T.sel.has(t.id)); updateBar(); };
@@ -43,23 +45,24 @@ function renderList() {
   const items = visible();
   if (!items.length) list.append(el('div', 'empty', 'Nenhum tweak encontrado.'));
   items.forEach(t => list.append(cardFor(t)));
-  $('#tw-title', root).textContent = (T.cat === 'all' ? 'Todos os tweaks' : CAT_LABEL[T.cat] || T.cat) + ` · ${items.length}`;
+  $('#tw-title', root).textContent = (T.cat === 'all' ? 'Tweaks' : T.cat) + ` · ${items.length}`;
 }
 
 function renderSide() {
-  const counts = {}; S.tweaks.forEach(t => (counts[t.cat] = (counts[t.cat] || 0) + 1));
+  const base = listed(), counts = {}; base.forEach(t => (counts[t.cat] = (counts[t.cat] || 0) + 1));
   const nav = (label, n, active, fn) => {
     const b = el('button', 'pill' + (active ? ' active' : ''), `<span>${esc(label)}</span>${n != null ? `<span class="n">${n}</span>` : ''}`);
     b.onclick = fn; return b;
   };
-  const cats = $('#tw-cats', root); cats.replaceChildren(nav('Todos', S.tweaks.length, T.cat === 'all', () => { T.cat = 'all'; renderSide(); renderList(); }));
-  Object.keys(counts).forEach(k => cats.append(nav(CAT_LABEL[k] || k, counts[k], T.cat === k, () => { T.cat = k; renderSide(); renderList(); })));
+  const cats = $('#tw-cats', root); cats.replaceChildren(nav('Todos', base.length, T.cat === 'all', () => { T.cat = 'all'; renderSide(); renderList(); }));
+  CATS.forEach(k => cats.append(nav(k, counts[k] || 0, T.cat === k, () => { T.cat = k; renderSide(); renderList(); })));
+  const more = nav(T.all ? 'Ocultar extras' : `Mostrar mais ${S.tweaks.filter(hidden).length}`, null, false, () => { T.all = !T.all; renderSide(); renderList(); });
+  more.classList.add('more-pill'); more.title = 'Repetidos, sem efeito comprovado e não recomendados'; cats.append(more);
 
   // filtro: um unico seletor (era uma fileira de 10 botoes que quebrava em duas linhas)
   const f = $('#tw-filter', root), opt = (v, l) => `<option value="${v}"${T.filter === v ? ' selected' : ''}>${esc(l)}</option>`;
   f.innerHTML = `<optgroup label="Estado">${opt('all', 'Sem filtro')}${opt('applied', 'Aplicados')}${opt('selected', 'Selecionados')}</optgroup>
-    <optgroup label="Risco">${RISK_ORDER.map(r => opt(r, RISK[r][1])).join('')}</optgroup>
-    <optgroup label="Evidência">${opt('ev:none', 'Sem efeito comprovado')}${opt('ev:small', 'Ganho pequeno')}${opt('ev:harmful', 'Não recomendados')}</optgroup>`;
+    <optgroup label="Risco">${RISK_ORDER.map(r => opt(r, RISK[r][1])).join('')}</optgroup>`;
   f.onchange = () => { T.filter = f.value; renderList(); };
 
   const p = $('#tw-profiles', root); p.replaceChildren();
@@ -86,7 +89,7 @@ function updateBar() {
   if (!root?.isConnected) return;
   const n = T.sel.size, counts = {};
   T.sel.forEach(id => { const r = byId(id)?.risk; counts[r] = (counts[r] || 0) + 1; });
-  $('#selCount', root).textContent = n; markProfiles();
+  $('#selCount', root).textContent = n; markProfiles(); $('#btnNone', root).hidden = !n;
   $('#selRisk', root).innerHTML = RISK_ORDER.filter(r => counts[r]).map(r => `<span class="badge ${RISK[r][0]}">${counts[r]} ${RISK[r][1].toLowerCase()}</span>`).join(' ');
   const off = !n || T.busy || !S.admin;
   $('#btnApply', root).disabled = off; $('#btnRevert', root).disabled = off;
@@ -134,23 +137,23 @@ Pages.tweaks = {
     root = r;
     r.innerHTML = `<div class="tw">
       <div class="page-head"><h1 id="tw-title"></h1><span class="sub-note">Ligue, revise o risco e confirme</span>
-        <div class="search"><input id="tw-search" type="search" placeholder="Buscar tweak, risco ou benefício…  (Ctrl+K)" autocomplete="off"></div>
-        <select id="tw-filter" class="select" title="Filtrar por estado, risco ou evidência"></select><button id="btnAll" class="btn ghost small">Selecionar visíveis</button><button id="btnNone" class="btn ghost small">Limpar</button></div>
+        <div class="search"><input id="tw-search" type="search" placeholder="Buscar tweak…  (Ctrl+K)" autocomplete="off"></div>
+        <select id="tw-filter" class="select" title="Filtrar por estado, risco ou evidência"></select></div>
       <div class="tw-bar"><span class="tw-lbl">Perfis</span><div id="tw-profiles" class="profiles"></div></div>
       <div class="tw-bar"><span class="tw-lbl">Categoria</span><div id="tw-cats" class="pills"></div></div>
       <div id="tw-list" class="list"></div>
       <div class="actionbar">
-        <div class="summary"><b id="selCount">0</b> selecionados <span id="selRisk"></span></div>
+        <div class="summary"><b id="selCount">0</b> selecionados <span id="selRisk"></span> <button id="btnNone" class="link" hidden>limpar</button></div>
         <label class="check"><input type="checkbox" id="chkRestore" checked><span>Criar ponto de restauração</span></label>
         <button id="btnRevert" class="btn" disabled>Reverter</button><button id="btnApply" class="btn primary" disabled>Aplicar</button>
       </div></div>`;
     if (params.profile) applyProfile(params.profile, true);
     if (params.select) { T.sel = new Set(params.select); T.cat = 'all'; T.filter = 'selected'; toast(`${T.sel.size} tweaks de rede selecionados — revise e clique em Aplicar`); }
     if (params.focus) { T.cat = 'all'; T.filter = 'all'; T.q = ''; }
+    if (params.focus && byId(params.focus) && hidden(byId(params.focus))) T.all = true;
     renderSide(); renderList(); updateBar();
     if (params.focus) { const c = r.querySelector(`.card[data-id="${params.focus}"]`); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash', 'open'); } }
     const s = $('#tw-search', r); s.value = T.q; s.oninput = e => { T.q = e.target.value; renderList(); };
-    $('#btnAll', r).onclick = () => { visible().forEach(t => toggle(t.id, true)); renderList(); updateBar(); };
     $('#btnNone', r).onclick = () => { T.sel.clear(); renderList(); updateBar(); };
     $('#btnApply', r).onclick = () => run('apply');
     $('#btnRevert', r).onclick = () => run('remove');

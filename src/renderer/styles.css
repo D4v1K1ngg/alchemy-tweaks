@@ -582,3 +582,12 @@ h3 { font-size: 15px; font-weight: 600; }
 .page-head > h1 { line-height: 1.35; } .tw .page-head > h1 { font-size: 19px; } .tw .page-head .search { width: clamp(180px, 22vw, 320px); }
 [data-theme="light"] .ev-none { color: #4b5563; } [data-theme="light"] .ev-small { color: #0a5c8a; } [data-theme="light"] .ev-harm { color: #b91c1c; } [data-theme="light"] .applied { color: #0a5c8a; }
 .cols { gap: 6px; } .col span { font-size: 10px; }
+
+/* ---------- secoes com abas ---------- */
+.nav-item { height: 42px; } .nav-item svg { width: 32px; height: 32px; } .rail-nav { gap: 4px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; max-width: var(--content-max); margin: 0 auto; padding: 0 24px 10px; }
+.tabs[hidden] { display: none; }
+.tab { height: 32px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.tab:hover { background: var(--card); color: var(--text); } .tab.active { background: var(--ink); border-color: var(--ink); color: var(--on-ink); font-weight: 600; }
+.more-pill { border-style: dashed; color: var(--muted); }
+.gm-hero .gm-ico { color: var(--muted); } .gm-hero.wait .gm-ico { color: var(--cyan); } .gm-hero.on .gm-ico { color: var(--r-baixo); }

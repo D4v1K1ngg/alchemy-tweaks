@@ -16,4 +16,13 @@ for (const id of ['80', '110', '140', '141', '142', '143', '144', '145', '146', 
 }
 assert(/MTU 1500 nao passa/.test(e.byId.get('80').apply), '#80 deve recusar quando 1500 nao passa');
 assert(e.byId.get('28').evidence === 'harmful' && e.byId.get('28').risk === 'ALTO RISCO');
+const { NAMES, DUP } = require('../src/catalog');
+assert(e.tweaks.every(t => t.cat && t.nome), 'tweak sem categoria ou nome');
+for (const [d, k] of Object.entries(DUP)) assert(e.byId.has(d) && e.byId.has(k) && !DUP[k], `repetido ${d}->${k} invalido`);
+for (const ids of Object.values(e.profiles)) assert(ids.every(id => !DUP[id]), 'perfil com repetido');
+const names = e.tweaks.filter(t => !t.dup).map(t => t.nome);
+assert.strictEqual(new Set(names).size, names.length, 'nomes iguais visiveis: ' + names.filter((n, i) => names.indexOf(n) !== i));
+assert(Object.keys(NAMES).every(id => e.byId.has(id)));
+// caminho de registro sem barra (ex.: HKCU:Control PanelDesktop) grava no lugar errado
+for (const t of e.tweaks) assert(!/HK(CU|LM):[^\\'"]/.test(t.apply + t.remove), `#${t.id} caminho de registro sem barra`);
 console.log(`ok: ${e.tweaks.length} tweaks; perfis ${Object.entries(e.profiles).map(([k, v]) => `${k}=${v.length}`).join(' ')}`);

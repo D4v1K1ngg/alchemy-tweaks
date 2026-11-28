@@ -1,5 +1,4 @@
 (() => {
-const CAT_LABEL = { Otimizacao: 'Otimização', Privacidade: 'Privacidade', GPEdit: 'Políticas', Servicos: 'Serviços', Alchemy: 'Alchemy', Rede: 'Rede', Limpeza: 'Limpeza', Outros: 'Outros' };
 const RISK_COLOR = { 'ALTO RISCO': 'var(--r-alto)', 'EXPERIMENTAL': 'var(--r-exp)', 'MODERADO': 'var(--r-mod)', 'BAIXO RISCO': 'var(--r-baixo)' };
 let root, timer;
 
@@ -27,8 +26,8 @@ function render(r) {
   const { applied, byCat, byRisk } = stats();
   const agg = S.profiles.Agressivo || [];
   const cover = agg.length ? Math.round(agg.filter(id => S.applied[id]).length / agg.length * 100) : 0;
+  const warns = (S.health || []).filter(c => c.status === 'warn');
   const sys = S.sys, best = Math.max(0, ...Object.values(byCat).map(v => v.a / v.n));
-  const recent = S.logs.filter(l => /\[(OK|ERROR|WARN)\]/.test(l)).slice(-6).reverse();
 
   r.innerHTML = `<div class="home">
     <section class="hero">
@@ -62,8 +61,8 @@ function render(r) {
     </section>
 
     <section class="panel">
-      <div class="panel-h"><h3>Verificações rápidas</h3><span>${S.health ? `${S.health.filter(c => c.status === 'warn').length} alerta(s)` : 'lendo…'}</span></div>
-      <div class="health">${(S.health || []).map(c => `<div class="hc ${c.status}"><i></i><div><b>${esc(c.title)}</b><span>${esc(c.text)}</span></div>${c.tweak ? `<button class="link" data-tw="${c.tweak}">ver tweak</button>` : ''}</div>`).join('') || '<div class="muted-note">Verificando o sistema…</div>'}</div>
+      <div class="panel-h"><h3>Verificações rápidas</h3><span>${!S.health ? 'lendo…' : warns.length ? `${warns.length} alerta(s)` : `tudo certo em ${S.health.length} itens`}</span></div>
+      ${warns.length ? `<div class="health">${warns.map(c => `<div class="hc ${c.status}"><i></i><div><b>${esc(c.title)}</b><span>${esc(c.text)}</span></div>${c.tweak ? `<button class="link" data-tw="${c.tweak}">ver tweak</button>` : ''}</div>`).join('')}</div>` : `<div class="muted-note">${S.health ? 'Nenhum alerta. O Diagnóstico faz a análise completa.' : 'Verificando o sistema…'}</div>`}
     </section>
 
     <section class="grid2">
@@ -76,28 +75,17 @@ function render(r) {
       </div>
       <div class="panel">
         <div class="panel-h"><h3>Aplicados por categoria</h3><span>${applied.length} de ${S.tweaks.length}</span></div>
-        <div class="cols">${Object.entries(byCat).map(([k, v]) => { const p = v.a / v.n, name = esc(CAT_LABEL[k] || k); return `<div class="col${v.a && p === best ? ' best' : ''}" title="${name}: ${v.a} de ${v.n}"><b>${v.a}/${v.n}</b><div><i style="height:${p * 100}%"></i></div><span>${name}</span></div>`; }).join('')}</div>
+        <div class="cols">${Object.entries(byCat).map(([k, v]) => { const p = v.a / v.n, name = esc(k); return `<div class="col${v.a && p === best ? ' best' : ''}" title="${name}: ${v.a} de ${v.n}"><b>${v.a}/${v.n}</b><div><i style="height:${p * 100}%"></i></div><span>${name}</span></div>`; }).join('')}</div>
         ${applied.length ? `<div class="risk-strip">${Object.keys(RISK_COLOR).filter(k => byRisk[k]).map(k => `<span style="--c:${RISK_COLOR[k]}"><i></i>${byRisk[k]} ${k.toLowerCase()}</span>`).join('')}</div>` : '<div class="muted-note">Nenhum tweak aplicado ainda.</div>'}
       </div>
     </section>
 
-    <section class="grid2">
-      <div class="panel">
-        <div class="panel-h"><h3>Sistema</h3></div>
-        <dl class="kv">${sys ? [['Windows', sys.os], ['Build', sys.build], ['Modelo', sys.model], ['Tempo ligado', sys.uptime]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v || '—')}</dd>`).join('') : '<dd>Carregando…</dd>'}</dl>
-      </div>
-      <div class="panel">
-        <div class="panel-h"><h3>Atividade recente</h3><button class="link" id="h-logs">ver logs</button></div>
-        <div class="act">${recent.length ? recent.map(l => { const m = l.match(/^\[(.*?)\] \[(\w+)\] (.*)$/); return `<div class="act-row l-${m?.[2]}"><i></i><span>${esc(m?.[3] || l)}</span><small>${esc((m?.[1] || '').slice(11))}</small></div>`; }).join('') : '<div class="muted-note">Sem atividade nesta sessão.</div>'}</div>
-      </div>
-    </section>
   </div>`;
 
   $('#h-opt', r).onclick = () => go('tweaks', { profile: 'Agressivo' });
   $('#h-diag', r).onclick = () => go('diag', { auto: true });
   $('#h-all', r).onclick = () => go('tweaks');
   r.querySelectorAll('[data-tw]').forEach(b => (b.onclick = () => go('tweaks', { focus: b.dataset.tw })));
-  $('#h-logs', r).onclick = () => ($('#logPanel').hidden = false);
   r.querySelectorAll('.prof-row').forEach(b => (b.onclick = () => go('tweaks', { profile: b.dataset.p })));
   live();
 }

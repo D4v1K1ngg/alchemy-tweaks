@@ -213,6 +213,13 @@ function Restore-RegistryValueSnapshot {
     try { if ($Snapshot.ContainsKey("Kind")) { $kind = [string]$Snapshot["Kind"] } else { $kind = [string]$Snapshot.Kind } } catch {}
     try { if ($Snapshot.ContainsKey("Value")) { $value = $Snapshot["Value"] } else { $value = $Snapshot.Value } } catch {}
 
+    # backups gravados pelo script antigo perderam o numero e ficaram como {}: volta ao padrao do Windows, avisando
+    if (($value -is [System.Collections.IDictionary]) -and $value.Count -eq 0) {
+        Remove-ItemProperty -Path $Path -Name $Name -EA SilentlyContinue
+        Write-Log "WARN" "O valor original de $Name se perdeu num backup antigo: voltou ao padrao do Windows."
+        return
+    }
+
     try {
         Remove-ItemProperty -Path $Path -Name $Name -EA SilentlyContinue
         New-ItemProperty -Path $Path -Name $Name -Value $value -PropertyType $kind -Force -EA Stop | Out-Null

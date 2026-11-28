@@ -14,7 +14,7 @@ const Progress = (() => {
     box = document.createElement('div'); box.className = 'pg-overlay'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-live', 'polite');
     box.innerHTML = `<div class="pg-card">
       <h2 class="pg-title"></h2>
-      <div class="pg-ring"><svg viewBox="0 0 180 180"><defs><linearGradient id="pgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d47a"/><stop offset="1" stop-color="#e8b64c"/></linearGradient></defs>
+      <div class="pg-ring"><svg viewBox="0 0 180 180"><defs><linearGradient id="pgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc15c"/><stop offset="1" stop-color="#ffa928"/></linearGradient></defs>
         <circle cx="90" cy="90" r="${R}" class="pg-track"/><circle cx="90" cy="90" r="${R}" class="pg-bar" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 90 90)"/></svg>
         <div class="pg-center"><b class="pg-pct">0%</b><span class="pg-small"></span></div></div>
       <div class="pg-label"></div><div class="pg-sub"></div>

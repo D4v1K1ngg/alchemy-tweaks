@@ -44,9 +44,9 @@ function backupState() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 980, minHeight: 640,
-    backgroundColor: '#0b0d12', title: 'Alchemy Tweaks',
+    backgroundColor: '#dfe2e5', title: 'Alchemy Tweaks',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0a0c11', symbolColor: '#c9d1e0', height: 40 },
+    titleBarOverlay: { color: '#dfe2e5', symbolColor: '#2b3345', height: 40 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   win.setMenuBarVisibility(false);

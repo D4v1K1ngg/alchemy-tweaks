@@ -47,7 +47,7 @@ function confirmModal(title, bodyHtml, okLabel = 'Continuar') {
 function ring(pct, { size = 120, stroke = 10, color = 'var(--gold)', label = '', sub = '' } = {}) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct));
   return `<div class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#ffffff12" stroke-width="${stroke}"/>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--card-hi)" stroke-width="${stroke}"/>
     <circle class="ring-v" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"
       stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p / 100)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>
     <div class="ring-t"><b>${label}</b><span>${sub}</span></div></div>`;

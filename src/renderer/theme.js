@@ -3,7 +3,7 @@ const Theme = (() => {
   const KEY = 'alchemy-theme';
   const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
   const apply = t => document.documentElement.setAttribute('data-theme', t);
-  let cur = read() || 'dark';
+  let cur = read() || 'light';
   apply(cur);
   return {
     current: () => cur,

@@ -17,8 +17,8 @@ function live() {
   const l = S.live; if (!root?.isConnected || !l) return;
   const set = (id, html) => { const e = $(id, root); if (e) e.innerHTML = html; };
   const ram = Math.round(l.ramUsed / l.ramTotal * 100);
-  set('#h-cpu', ring(l.cpu, { size: 92, stroke: 8, color: 'var(--violet)', label: l.cpu + '%', sub: 'CPU' }));
-  set('#h-ram', ring(ram, { size: 92, stroke: 8, color: 'var(--cyan)', label: ram + '%', sub: 'RAM' }));
+  set('#h-cpu', ring(l.cpu, { size: 92, stroke: 8, color: 'var(--ink)', label: l.cpu + '%', sub: 'CPU' }));
+  set('#h-ram', ring(ram, { size: 92, stroke: 8, color: 'var(--gold)', label: ram + '%', sub: 'RAM' }));
   set('#h-ram-t', `${fmtBytes(l.ramUsed)} de ${fmtBytes(l.ramTotal)}`);
 }
 
@@ -27,7 +27,7 @@ function render(r) {
   const { applied, byCat, byRisk } = stats();
   const agg = S.profiles.Agressivo || [];
   const cover = agg.length ? Math.round(agg.filter(id => S.applied[id]).length / agg.length * 100) : 0;
-  const sys = S.sys;
+  const sys = S.sys, best = Math.max(0, ...Object.values(byCat).map(v => v.a / v.n));
   const recent = S.logs.filter(l => /\[(OK|ERROR|WARN)\]/.test(l)).slice(-6).reverse();
 
   r.innerHTML = `<div class="home">
@@ -47,9 +47,10 @@ function render(r) {
           <span class="chip">Reversão com snapshot</span>
         </div>
       </div>
-      <div class="hero-orb">
-        <div class="orb"><div class="orb-core">${ring(cover, { size: 190, stroke: 12, color: 'url(#g)', label: cover + '%', sub: 'perfil Agressivo' }).replace('<svg ', '<svg ').replace('</svg>', '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d47a"/><stop offset="1" stop-color="#e8b64c"/></linearGradient></defs></svg>')}</div></div>
-        <div class="orb-cap">Cobertura do perfil Agressivo<br><span>${agg.filter(id => S.applied[id]).length} de ${agg.length} tweaks aplicados</span></div>
+      <div class="hero-orb score">
+        <span>Perfil Agressivo aplicado</span><b>${cover}%</b>
+        <div class="steps">${[1, 2, 3, 4, 5].map(i => `<i class="${cover >= i * 20 - 10 ? 'on' : ''}" style="height:${20 + i * 16}%"></i>`).join('')}</div>
+        <small>${agg.filter(id => S.applied[id]).length} de ${agg.length} tweaks aplicados</small>
       </div>
     </section>
 
@@ -75,7 +76,7 @@ function render(r) {
       </div>
       <div class="panel">
         <div class="panel-h"><h3>Aplicados por categoria</h3><span>${applied.length} de ${S.tweaks.length}</span></div>
-        <div class="cat-list">${Object.entries(byCat).map(([k, v]) => `<div class="cat-row"><span>${esc(CAT_LABEL[k] || k)}</span>${bar(v.a / v.n * 100, 'var(--violet)')}<small>${v.a}/${v.n}</small></div>`).join('')}</div>
+        <div class="cols">${Object.entries(byCat).map(([k, v]) => { const p = v.a / v.n, name = esc(CAT_LABEL[k] || k); return `<div class="col${v.a && p === best ? ' best' : ''}" title="${name}: ${v.a} de ${v.n}"><b>${v.a}/${v.n}</b><div><i style="height:${p * 100}%"></i></div><span>${name}</span></div>`; }).join('')}</div>
         ${applied.length ? `<div class="risk-strip">${Object.keys(RISK_COLOR).filter(k => byRisk[k]).map(k => `<span style="--c:${RISK_COLOR[k]}"><i></i>${byRisk[k]} ${k.toLowerCase()}</span>`).join('')}</div>` : '<div class="muted-note">Nenhum tweak aplicado ainda.</div>'}
       </div>
     </section>

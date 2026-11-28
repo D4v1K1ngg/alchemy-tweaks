@@ -9,6 +9,6 @@ const WAIT = { home: 6000, setup: 2500, diag: 1500, hardware: 4500, gamemode: 25
 const only = process.argv.slice(3), pages = Object.keys(WAIT).filter(p => !only.length || only.includes(p));
 const shots = pages.map(p => ({ js: `go('${p}')`, wait: WAIT[p], file: path.join(out, p + '.png') }));
 const electron = require('electron');
-const child = spawn(electron, [path.join(__dirname, '..')], { env: { ...process.env, ALCHEMY_SHOTS: JSON.stringify(shots) }, stdio: ['ignore', 'ignore', 'pipe'] });
+const child = spawn(electron, [path.join(__dirname, '..'), `--user-data-dir=${path.join(out, 'ud')}`], { env: { ...process.env, ALCHEMY_SHOTS: JSON.stringify(shots) }, stdio: ['ignore', 'ignore', 'pipe'] });
 child.stderr.on('data', d => { const t = String(d); if (/SHOT-ERR/.test(t)) process.stderr.write(t); });
 child.on('close', () => console.log(pages.map(p => `${fs.existsSync(path.join(out, p + '.png')) ? 'ok' : 'FALTOU'} ${p}`).join('\n') + `\n${out}`));

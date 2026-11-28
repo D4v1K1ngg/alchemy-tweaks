@@ -472,3 +472,12 @@ h1 { margin: 0; font-size: 20px; font-weight: 600; } h2 { margin: 0 0 8px; } h3 
 .ov-pos[data-c="top-left"] { top: 10px; left: 10px; } .ov-pos[data-c="top-right"] { top: 10px; right: 10px; } .ov-pos[data-c="bottom-left"] { bottom: 10px; left: 10px; } .ov-pos[data-c="bottom-right"] { bottom: 10px; right: 10px; }
 .ov-ctl { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; } .ov-ctl label { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); } .ov-ctl label > span { width: 90px; } .ov-ctl input[type="range"] { flex: 1; } .ov-ctl .select { flex: 1; }
 .ov-ctl input[type="range"] { accent-color: var(--gold); }
+.ov-screen .ov-mid { position: absolute; inset: 56px 12px; display: grid; place-items: center; overflow: hidden; }
+.ov-sample { padding: 8px 12px; border-radius: 10px; border: 1px solid #ffffff1c; font-size: 11.5px; min-width: 180px; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; flex-wrap: wrap; column-gap: 22px; align-content: flex-start; }
+.ov-sample.horizontal { flex-direction: row; justify-content: center; align-items: center; row-gap: 4px; column-gap: 12px; } .ov-sample.outline { text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+.ov-it { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 150px; } .ov-it b { font-variant-numeric: tabular-nums; } .ov-it.big b { font-size: 24px; line-height: 1.1; } .horizontal .ov-it { min-width: 0; gap: 5px; } .ov-sample svg { width: 150px; height: 28px; }
+.ov-colors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; } .ov-colors label { display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
+.ov-colors input { width: 38px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: none; cursor: pointer; } .ov-grid .panel > .select { width: 100%; }
+.ov-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; align-items: start; } @media (max-width: 1000px) { .ov-metrics { grid-template-columns: 1fr; } }
+.ov-ctl .st-row { border-bottom: 0; padding: 2px 0; }
+.ov-it.big span { order: 2; }

@@ -352,6 +352,15 @@ ipcMain.handle('hw:cancel', () => sensors.stopCurrent());
 
 const capcore = require('./capture-core');
 const { createRecorder } = require('./recorder');
+const assistantMod = require('./assistant');
+let assistantInstance = null;
+const assistant = () => (assistantInstance ||= assistantMod.createAssistant({ dir: path.join(app.getPath('userData'), 'ia'), tweaks: engine.tweaks, log, onProgress: p => win?.webContents.send('ai:progress', p) }));
+ipcMain.handle('ai:status', () => assistant().status());
+ipcMain.handle('ai:install', () => assistant().install());
+ipcMain.handle('ai:cancel', () => assistant().cancel());
+ipcMain.handle('ai:remove', () => assistant().remove());
+ipcMain.handle('ai:search', (_e, q) => assistant().search(q));
+ipcMain.handle('ai:terms', () => shell.openExternal(assistantMod.TERMS));
 let recorder = null, recBusy = false;
 
 // ---- overlay em jogo (comandado pela bandeja, pelo atalho ou pela aba Overlay) ----
@@ -436,7 +445,7 @@ app.whenReady().then(() => {
   recorder.init(); refreshTray();
 });
 // ao sair no meio de uma sessao, restaura tudo (inclusive o plano de energia, que e assincrono) antes de fechar de verdade
-app.on('before-quit', e => { app.isQuitting = true; recorder?.shutdown(); overlay?.shutdown(); lhmod.stopAll(); gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
+app.on('before-quit', e => { app.isQuitting = true; assistantInstance?.shutdown(); recorder?.shutdown(); overlay?.shutdown(); lhmod.stopAll(); gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
 
 ipcMain.handle('gm:get', () => ({ settings: gm.settings, status: gm.status(), defaults: { games: gmod.DEFAULT_GAMES, reduce: gmod.DEFAULT_REDUCE } }));
 ipcMain.handle('gm:set', (_e, s) => { gm.setSettings(s); gmSave(); refreshTray(); return gm.settings; });

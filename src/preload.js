@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld('api', {
     pendingGet: () => ipcRenderer.invoke('setup:pending-get'), pendingSave: p => ipcRenderer.invoke('setup:pending-save', p), pendingTaskOff: () => ipcRenderer.invoke('setup:pending-task-off'), pendingClear: () => ipcRenderer.invoke('setup:pending-clear'), onEvent: cb => ipcRenderer.on('setup:event', (_e, ev) => cb(ev)) },
   lab: { state: () => ipcRenderer.invoke('lab:state'), saveCurrent: c => ipcRenderer.invoke('lab:save-current', c), finish: e => ipcRenderer.invoke('lab:finish', e), measure: a => ipcRenderer.invoke('lab:measure', a),
     cancel: () => ipcRenderer.invoke('lab:cancel'), analyze: a => ipcRenderer.invoke('lab:analyze', a), onEvent: cb => ipcRenderer.on('lab:event', (_e, ev) => cb(ev)) },
+  ai: { status: () => ipcRenderer.invoke('ai:status'), install: () => ipcRenderer.invoke('ai:install'), cancel: () => ipcRenderer.invoke('ai:cancel'), remove: () => ipcRenderer.invoke('ai:remove'),
+    search: q => ipcRenderer.invoke('ai:search', q), terms: () => ipcRenderer.invoke('ai:terms'), onProgress: cb => ipcRenderer.on('ai:progress', (_e, p) => cb(p)) },
   syncTitlebar: () => ipcRenderer.invoke('titlebar:sync'),
   games: { scan: () => ipcRenderer.invoke('games:scan'), gpu: a => ipcRenderer.invoke('games:gpu', a), add: () => ipcRenderer.invoke('games:add'), remove: id => ipcRenderer.invoke('games:remove', id) },
   overlay: { get: () => ipcRenderer.invoke('overlay:get'), set: p => ipcRenderer.invoke('overlay:set', p), toTray: () => ipcRenderer.invoke('overlay:to-tray'), onChange: cb => ipcRenderer.on('overlay:changed', (_e, s) => cb(s)) },

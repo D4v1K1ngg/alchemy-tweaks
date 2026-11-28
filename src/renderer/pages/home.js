@@ -82,6 +82,7 @@ function render(r) {
 
   </div>`;
 
+  Assistant.mount($('.hero', r));
   $('#h-opt', r).onclick = () => go('tweaks', { profile: 'Agressivo' });
   $('#h-diag', r).onclick = () => go('diag', { auto: true });
   $('#h-all', r).onclick = () => go('tweaks');

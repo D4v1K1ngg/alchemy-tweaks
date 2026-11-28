@@ -591,3 +591,11 @@ h3 { font-size: 15px; font-weight: 600; }
 .tab:hover { background: var(--card); color: var(--text); } .tab.active { background: var(--ink); border-color: var(--ink); color: var(--on-ink); font-weight: 600; }
 .more-pill { border-style: dashed; color: var(--muted); }
 .gm-hero .gm-ico { color: var(--muted); } .gm-hero.wait .gm-ico { color: var(--cyan); } .gm-hero.on .gm-ico { color: var(--r-baixo); }
+
+/* ---------- assistente ---------- */
+.as-form { display: flex; gap: 10px; } .as-form .inp { flex: 1; min-width: 0; height: 38px; }  .as-form .btn { height: 38px; }
+.as-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 8px; }
+.as-item { padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--edge); }
+.as-head { display: flex; align-items: center; gap: 12px; } .as-head > div { flex: 1; min-width: 0; } .as-head .s { display: block; margin-top: 3px; }
+.as-item .chips { margin: 10px 0 0; } .as-answer { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+.as-foot { margin-top: 8px; text-align: right; } .as-foot .link { color: var(--muted); }

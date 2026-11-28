@@ -53,6 +53,21 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.on('resize', () => syncTitlebar());
+  win.webContents.on('did-finish-load', () => syncTitlebar(700));
+  // com overlay ou Modo Jogo ligados, fechar a janela mantem o app na bandeja. Com o overlay, a janela principal e
+  // destruida para liberar memoria (a nao ser que haja uma operacao em andamento na tela); ela volta pelo icone da bandeja.
+  win.on('close', e => {
+    if (app.isQuitting || !tray) return;
+    if (overlay?.enabled) { e.preventDefault(); win.hide(); releaseWindow(); }
+    else if (gm?.settings.enabled) { e.preventDefault(); win.hide(); }
+  });
+  const mine = win; win.on('closed', () => { if (win === mine) win = null; });
+}
+let inTray = false;
+async function releaseWindow() {
+  const w = win; if (!w) return;
+  const working = busy || await w.webContents.executeJavaScript('typeof Progress !== "undefined" && Progress.active()').catch(() => false);
+  if (!working && w === win && !w.isDestroyed() && !w.isVisible()) { inTray = true; w.destroy(); log('INFO', 'Janela fechada: o app continua na bandeja'); }
 }
 
 // A faixa dos botoes minimizar/maximizar/fechar e desenhada pelo Windows por cima da pagina; sem acertar a cor ela vira um retangulo
@@ -94,6 +109,7 @@ app.whenReady().then(() => {
       for (const s of JSON.parse(process.env.ALCHEMY_SHOTS)) {
         try { await win.webContents.executeJavaScript(s.js); } catch (e) { console.log('SHOT-ERR', s.file, e.message); }
         await new Promise(r => setTimeout(r, s.wait || 2000));
+        if (!win) return;   // o app foi para a bandeja (teste do modo bandeja): continua rodando
         fs.writeFileSync(s.file, (await win.webContents.capturePage()).toPNG());
       }
       quitSoon();
@@ -102,10 +118,11 @@ app.whenReady().then(() => {
 });
 // nos ganchos de teste: sai de vez mesmo que algo segure o encerramento normal
 const quitSoon = () => { app.quit(); setTimeout(() => app.exit(0), 6000); };
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => { if (app.isQuitting || !tray || !(inTray || overlay?.enabled || gm?.settings.enabled)) app.quit(); });
 
+let liveTimer = null;
 ipcMain.handle('init', () => {
-  setInterval(() => win?.webContents.send('live', system.sample()), 2000);
+  liveTimer ||= setInterval(() => win?.webContents.send('live', system.sample()), 2000);
   let logs = [];
   try { logs = fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean); } catch {}
   return { resume: fs.existsSync(path.join(app.getPath('userData'), 'setup-pending.json')), tweaks: engine.tweaks, profiles: engine.profiles, applied: readApplied(), admin: isAdmin(), version: app.getVersion(), logs };
@@ -130,18 +147,18 @@ ipcMain.handle('run', async (_e, { ids, action, restorePoint }) => {
   try {
     if (action === 'apply' && restorePoint) {
       log('INFO', 'Criando ponto de restauracao do sistema...');
-      win.webContents.send('progress', { phase: 'stage', label: 'Criando ponto de restauração do sistema…' });
+      win?.webContents.send('progress', { phase: 'stage', label: 'Criando ponto de restauração do sistema…' });
       const r = await engine.createRestorePoint();
       log(r.ok ? 'OK' : 'WARN', r.ok ? 'Ponto de restauracao criado' : `Falha ao criar ponto de restauracao: ${r.out.split('\n')[0]}`);
     }
     const applied = readApplied();
     const verb = action === 'apply' ? 'Aplicado' : 'Revertido';
     let ok = 0, fail = 0;
-    win.webContents.send('progress', { phase: 'stage', label: action === 'apply' ? 'Aplicando tweaks…' : 'Revertendo tweaks…' });
+    win?.webContents.send('progress', { phase: 'stage', label: action === 'apply' ? 'Aplicando tweaks…' : 'Revertendo tweaks…' });
     await engine.run(ids, action, ev => {
       if (ev.type === 'log') log(ev.level, ev.msg);
       else if (ev.type === 'out') log('INFO', `  ${ev.msg}`);
-      else if (ev.type === 'begin') win.webContents.send('progress', { phase: 'begin', id: ev.id, name: engine.byId.get(ev.id)?.nome, at: Date.now() });
+      else if (ev.type === 'begin') win?.webContents.send('progress', { phase: 'begin', id: ev.id, name: engine.byId.get(ev.id)?.nome, at: Date.now() });
       else {
         const name = engine.byId.get(ev.id).nome;
         if (ev.ok) {
@@ -150,7 +167,7 @@ ipcMain.handle('run', async (_e, { ids, action, restorePoint }) => {
           log('OK', `${verb}: ${ev.id} ${name}`);
         } else { fail++; log('ERROR', `Falha em ${ev.id} ${name}: ${ev.error}`); }
         writeApplied(applied);
-        win.webContents.send('progress', { phase: 'done', id: ev.id, name, ok: ev.ok, error: ev.error, applied: { ...applied } });
+        win?.webContents.send('progress', { phase: 'done', id: ev.id, name, ok: ev.ok, error: ev.error, applied: { ...applied } });
       }
     });
     log(fail ? 'WARN' : 'OK', `Concluido: ${ok} ok, ${fail} falha(s)`);
@@ -329,6 +346,24 @@ ipcMain.handle('hw:latency', async (_e, { seconds }) => {
 });
 ipcMain.handle('hw:cancel', () => sensors.stopCurrent());
 
+// ---- overlay em jogo (comandado pela bandeja, pelo atalho ou pela aba Overlay) ----
+const { createOverlay } = require('./overlay');
+let overlay = null;
+const CORNER_NAME = { 'top-left': 'Superior esquerdo', 'top-right': 'Superior direito', 'bottom-left': 'Inferior esquerdo', 'bottom-right': 'Inferior direito' };
+function overlayMenu() {
+  if (!overlay) return [];
+  const { settings: o } = overlay.status();
+  return [
+    { label: `Overlay no jogo (${o.hotkey.replace('Control', 'Ctrl')})`, type: 'checkbox', checked: o.enabled, click: m => overlay.set({ enabled: m.checked }) },
+    { label: 'Posição do overlay', submenu: Object.entries(CORNER_NAME).map(([k, l]) => ({ label: l, type: 'radio', checked: o.corner === k, click: () => overlay.set({ corner: k }) })) },
+  ];
+}
+// memoria real usada pelo app (todos os processos do Electron), em MB
+const appMemory = () => Math.round(app.getAppMetrics().reduce((a, p) => a + (p.memory.privateBytes || p.memory.workingSetSize), 0) / 1024);
+ipcMain.handle('overlay:get', () => ({ ...overlay.status(), memory: appMemory() }));
+ipcMain.handle('overlay:set', (_e, patch) => ({ ...overlay.set(patch || {}), memory: appMemory() }));
+ipcMain.handle('overlay:to-tray', () => { if (!tray) return false; win?.hide(); releaseWindow(); return true; });
+
 // ---- Modo Jogo automatico + bandeja ----
 const { Tray, Menu, nativeImage } = require('electron');
 const gmod = require('./gamemode');
@@ -363,19 +398,27 @@ function refreshTray() {
     { label: 'Abrir Alchemy Tweaks', click: showWin },
     { label: 'Modo Jogo automático', type: 'checkbox', checked: s.enabled, click: m => { gm.setSettings({ ...gm.settings, enabled: m.checked }); gmSave(); gmPush({ type: 'settings' }); } },
     { type: 'separator' },
+    ...overlayMenu(),
+    { type: 'separator' },
     { label: 'Sair', click: () => { app.isQuitting = true; app.quit(); } },
   ]));
 }
-function showWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function showWin() { inTray = false; if (!win) return createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 
 app.whenReady().then(() => {
   initGameMode();
   try { tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'tray.png'))); tray.on('click', showWin); refreshTray(); } catch (e) { log('WARN', `Bandeja indisponível: ${e.message}`); }
-  // com o Modo Jogo ligado, fechar a janela mantem o app na bandeja (senao nao haveria quem detectasse o jogo)
-  win.on('close', e => { if (!app.isQuitting && gm.settings.enabled && tray) { e.preventDefault(); win.hide(); } });
+  const ovFile = path.join(app.getPath('userData'), 'overlay.json');
+  overlay = createOverlay({
+    load: () => { try { return JSON.parse(fs.readFileSync(ovFile, 'utf8')); } catch { return {}; } },
+    save: s => { try { fs.writeFileSync(ovFile, JSON.stringify(s, null, 2)); } catch {} },
+    isAdmin, preferred: () => gm?.session?.game || null, log,
+    onChange: () => { refreshTray(); win?.webContents.send('overlay:changed', overlay.status()); },
+  });
+  overlay.init(); refreshTray();
 });
 // ao sair no meio de uma sessao, restaura tudo (inclusive o plano de energia, que e assincrono) antes de fechar de verdade
-app.on('before-quit', e => { app.isQuitting = true; lhmod.stopAll(); gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
+app.on('before-quit', e => { app.isQuitting = true; overlay?.shutdown(); lhmod.stopAll(); gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
 
 ipcMain.handle('gm:get', () => ({ settings: gm.settings, status: gm.status(), defaults: { games: gmod.DEFAULT_GAMES, reduce: gmod.DEFAULT_REDUCE } }));
 ipcMain.handle('gm:set', (_e, s) => { gm.setSettings(s); gmSave(); refreshTray(); return gm.settings; });

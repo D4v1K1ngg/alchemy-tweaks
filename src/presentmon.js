@@ -111,4 +111,4 @@ function capture({ process: proc, seconds = 30, refreshHz = null }, emit) {
   });
 }
 
-module.exports = { installed, info, listWindowed, capture, stop, parseCsv, analyze, interpret };
+module.exports = { EXE, installed, info, listWindowed, capture, stop, parseCsv, analyze, interpret };

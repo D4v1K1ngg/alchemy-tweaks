@@ -23,6 +23,7 @@ const ICONS = {
   setup: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
   lab: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/>',
   joy: '<path d="M6 12h4M8 10v4M15 11h.01M18 13h.01M7 6h10a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4l-2-2H9l-2 2a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z"/>',
+  overlay: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M6 8h5M6 11h3M8 21h8"/>',
   fps: '<path d="M3 17l4-6 4 3 4-8 3 5 3-2M3 21h18"/>',
   apps: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/>',
 };

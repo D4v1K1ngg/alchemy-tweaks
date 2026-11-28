@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('api', {
     cancel: () => ipcRenderer.invoke('lab:cancel'), analyze: a => ipcRenderer.invoke('lab:analyze', a), onEvent: cb => ipcRenderer.on('lab:event', (_e, ev) => cb(ev)) },
   syncTitlebar: () => ipcRenderer.invoke('titlebar:sync'),
   games: { scan: () => ipcRenderer.invoke('games:scan'), gpu: a => ipcRenderer.invoke('games:gpu', a), add: () => ipcRenderer.invoke('games:add'), remove: id => ipcRenderer.invoke('games:remove', id) },
+  overlay: { get: () => ipcRenderer.invoke('overlay:get'), set: p => ipcRenderer.invoke('overlay:set', p), toTray: () => ipcRenderer.invoke('overlay:to-tray'), onChange: cb => ipcRenderer.on('overlay:changed', (_e, s) => cb(s)) },
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),
   onProgress: cb => ipcRenderer.on('progress', (_e, p) => cb(p)),

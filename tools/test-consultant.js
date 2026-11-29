@@ -19,4 +19,17 @@ const { mdLite } = require('../src/renderer/md');
 const out = mdLite('Resumo.\n1. **Disco**: cheio [P1]\n   O que fazer: limpar\n2. DNS [P2, B1]\n- <img src=x> [P9]', new Set(['P1', 'P2', 'B1']));
 assert(out.startsWith('<p>Resumo.</p><ol><li value="1"><b>Disco</b>') && out.includes('data-cite="P1"') && out.includes('data-cite="B1"') && out.includes('<span class="cs-sub">O que fazer'), out);
 assert(!out.includes('<img') && out.includes('&lt;img') && out.includes('[P9]') && out.endsWith('</ul>'), 'html escapado e etiqueta inexistente fica como texto');
-console.log('consultant OK');
+const K = require('../src/consultant-knowledge'), eng = require('../src/engine');
+assert(C.risky('Para ganhar FPS, desative o antivírus.') && C.risky('Abra o regedit e mude a chave') && C.risky('Aumente a voltagem do processador'));
+assert(!C.risky('Não desative o antivírus.') && !C.risky('Nunca aumente a voltagem sem saber') && !C.risky('O antivírus protege o PC. Limpe o cooler.'));
+const sys2 = C.system(r, [{ tag: 'C1', text: 'Captura: FPS médio 100' }]); assert(sys2.includes('[C1] Captura') && sys2.includes('OUTROS DADOS'));
+assert(!C.FREE.includes('DADOS DO DIAGNÓSTICO'));
+(async () => {
+  const data = { captures: [{ process: 'a.exe', at: Date.now() - 9e6, fpsAvg: 50 }, { process: 'b.exe', at: Date.now(), fpsAvg: 144, fps1Low: 90, bound: 'gpu' }], applied: { '11': Date.now(), 'zz': 1 }, history: [{ at: Date.now(), overall: 80, critical: 1, warn: 2 }], games: [{ name: 'PUBG: BATTLEGROUNDS', kindLabel: 'Battle royale', tips: ['Instale em SSD.'] }] };
+  const x = await K.select(['o que faz o #13 e que configuração uso no pubg?'], data, eng.tweaks, null), tags = x.map(d => d.tag);
+  assert(tags.includes('C1') && x.find(d => d.tag === 'C1').text.includes('b.exe') && tags.includes('A1') && tags.includes('H1') && tags.includes('T13') && tags.includes('J1'), tags.join());
+  assert(!x.find(d => d.tag === 'A1').text.includes('zz') && x.length <= 12);
+  const y = await K.select(['quero desligar a aceleração do mouse'], { games: [] }, eng.tweaks, async () => ['T11']);
+  assert(y.some(d => d.tag === 'T11') && y.some(d => d.tag === 'C0'));
+  console.log('consultant OK');
+})().catch(e => { console.error(e); process.exit(1); });

@@ -62,13 +62,14 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
       const listing = await new Promise(res => execFile(exe, ['--list-devices'], { windowsHide: true }, (_e, o, er) => res(`${o}\n${er}`)));
       const device = core.pickDevice(listing);
       if (!device) throw new Error('Nenhuma placa de vídeo compatível com Vulkan foi encontrada. Atualize o driver.');
-      const s = await comp.serve(exe, ['-m', modelPath(key), '--device', device, '-ngl', '999', '-c', '8192', '--parallel', '1', '--jinja'], { seconds: 180, onExit: c => { if (server?.child === c) server = null; } });
+      const s = await comp.serve(exe, ['-m', modelPath(key), '--device', device, '-ngl', '999', '-c', '12288', '--parallel', '1', '--jinja'], { seconds: 180, onExit: c => { if (server?.child === c) server = null; } });
       return (server = { ...s, key });
     })().finally(() => (starting = null)));
   }
 
   // responde em pedaços (onToken) e devolve o texto inteiro
-  async function ask(key, report, messages) {
+  // opts.free: conversa sem dados do PC; opts.extra: trechos do app escolhidos para a pergunta
+  async function ask(key, report, messages, opts = {}) {
     if (!MODELS[key] || !installed(key)) return { error: 'Instale o consultor primeiro.' };
     if (busy()) return { error: 'Há um jogo ou uma captura em andamento. A conversa fica pausada para não disputar a placa de vídeo.' };
     const turns = core.history(messages);
@@ -79,7 +80,7 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
       const s = await start(key);
       mine = abort = new AbortController();
       const r = await fetch(`${s.url}/v1/chat/completions`, { method: 'POST', headers: s.headers, signal: AbortSignal.any([mine.signal, AbortSignal.timeout(300000)]),
-        body: JSON.stringify({ messages: [{ role: 'system', content: core.system(report) }, ...turns], temperature: 0, max_tokens: 1400, stream: true, chat_template_kwargs: { enable_thinking: false } }) });
+        body: JSON.stringify({ messages: [{ role: 'system', content: opts.free ? core.FREE : core.system(report, opts.extra) }, ...turns], temperature: 0, max_tokens: 1400, stream: true, chat_template_kwargs: { enable_thinking: false } }) });
       if (!r.ok) throw new Error((await r.text()).includes('exceed') ? 'A conversa ficou longa demais. Comece uma nova.' : 'O modelo não respondeu.');
       const dec = new TextDecoder(); let buf = '';
       for await (const chunk of r.body) {
@@ -89,7 +90,7 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
           const t = JSON.parse(l.slice(6)).choices?.[0]?.delta?.content; if (t) { text += t; onToken(t); }
         }
       }
-      return text.trim() ? { text: text.trim() } : { error: 'O modelo devolveu uma resposta vazia.' };
+      return text.trim() ? { text: text.trim(), risky: opts.free ? core.risky(text) : false } : { error: 'O modelo devolveu uma resposta vazia.' };
     } catch (e) {
       if (mine?.signal.aborted) return { text: text.trim(), stopped: true };
       log('WARN', `Consultor: ${e.message}`); return { error: e.message };

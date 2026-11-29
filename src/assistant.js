@@ -18,6 +18,7 @@ function createAssistant({ dir, tweaks, log, onProgress }) {
   const bin = path.join(dir, 'llama'), exe = path.join(bin, 'llama-server.exe'), model = path.join(dir, PARTS[1].file);
   const total = PARTS.reduce((a, p) => a + p.size, 0);
   let job = null, server = null, starting = null, idle = null, index = null;
+  const cache = new Map();   // texto -> vetor (achados, ajustes e jogos se repetem entre perguntas)
   const installed = () => fs.existsSync(exe) && fs.existsSync(model) && fs.statSync(model).size === PARTS[1].size;
   const status = () => ({ installed: installed(), installing: !!job, size: total });
 
@@ -73,16 +74,17 @@ function createAssistant({ dir, tweaks, log, onProgress }) {
   }
 
   // consultor sem modelo de conversa: quais achados do diagnostico tem a ver com a pergunta (nada e gerado)
-  async function related(question, findings) {
+  async function related(question, findings, n = 3) {
     const q = String(question || '').trim().slice(0, 300);
     if (q.length < 3) return { error: 'Escreva a sua pergunta.' };
     if (!installed()) return { error: 'Instale o assistente primeiro.' };
     try {
       clearTimeout(idle);
-      const s = await start(), vectors = [];
-      for (let i = 0; i < findings.length; i += 16) vectors.push(...await embed(s, findings.slice(i, i + 16).map(f => core.docText({ title: f.title, text: f.evidence }))));
+      const s = await start(), texts = findings.map(f => core.docText({ title: f.title, text: f.evidence })), missing = texts.filter(t => !cache.has(t));
+      for (let i = 0; i < missing.length; i += 16) (await embed(s, missing.slice(i, i + 16))).forEach((v, k) => cache.set(missing[i + k], v));
+      const vectors = texts.map(t => cache.get(t));
       const [v] = await embed(s, [core.queryText(q)]);
-      return { tags: core.rank(v, vectors, findings).map(f => f.tag) };
+      return { tags: core.rank(v, vectors, findings, n).map(f => f.tag) };
     } catch (e) { log('WARN', `Assistente: ${e.message}`); return { error: e.message }; }
     finally { clearTimeout(idle); idle = setTimeout(stop, IDLE_MS); }
   }

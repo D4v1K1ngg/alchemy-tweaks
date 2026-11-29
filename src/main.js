@@ -370,7 +370,22 @@ ipcMain.handle('cs:get', async () => { const r = lastReport(); return { report: 
 ipcMain.handle('cs:install', (_e, key) => consultant().install(key));
 ipcMain.handle('cs:cancel', () => consultant().cancel());
 ipcMain.handle('cs:remove', (_e, key) => consultant().remove(key));
-ipcMain.handle('cs:ask', (_e, a) => { const r = lastReport(); return r ? consultant().ask(a.key, r, a.messages) : { error: 'Faça o diagnóstico primeiro.' }; });
+const knowledge = require('./consultant-knowledge');
+const readFileJson = (name, fallback) => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), name), 'utf8')); } catch { return fallback; } };
+function appData() {
+  let games = [];
+  try { games = gamesm.detectAll(process.env, readJson(myGamesFile(), [])).games.map(g => { const p = gamesm.profileFor(g); return { name: g.name, kindLabel: p.kind.label, tips: p.tips }; }); } catch (e) { log('WARN', `Consultor: jogos não lidos (${e.message})`); }
+  return { captures: readFileJson('captures.json', []), applied: readApplied(), history: readDiag(), games };
+}
+ipcMain.handle('cs:ask', async (_e, a) => {
+  if (a.free) return consultant().ask(a.key, null, a.messages, { free: true });
+  const r = lastReport(); if (!r) return { error: 'Faça o diagnóstico primeiro.' };
+  const questions = (Array.isArray(a.messages) ? a.messages : []).filter(m => m?.role === 'user').map(m => String(m.content).slice(0, 500)).slice(-2);
+  const rank = assistant().status().installed ? async (q, docs, n) => (await assistant().related(q, docs, n)).tags : null;
+  const extra = await knowledge.select(questions, appData(), engine.tweaks, rank);
+  const res = await consultant().ask(a.key, r, a.messages, { extra });
+  return res.error ? res : { ...res, sources: extra.map(({ tag, title, go }) => ({ tag, title, go })) };
+});
 ipcMain.handle('cs:stop', () => consultant().stop());
 ipcMain.handle('cs:related', (_e, q) => { const r = lastReport(); return r ? assistant().related(q, consultCore.tagged(r)) : { error: 'Faça o diagnóstico primeiro.' }; });
 let recorder = null, recBusy = false;

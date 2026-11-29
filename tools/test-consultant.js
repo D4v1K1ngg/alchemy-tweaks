@@ -15,4 +15,8 @@ assert(C.fits(15.9, 11.5) && !C.fits(8, 11.5) && C.fits(6, 5.8) && !C.fits(0.5, 
 assert.strictEqual(C.pickDevice('Available devices:\n  Vulkan0: AMD Radeon(TM) Graphics (24000 MiB, 20000 MiB free)\n  Vulkan1: NVIDIA GeForce RTX 5070 Ti (16000 MiB, 15000 MiB free)'), 'Vulkan1');
 assert.strictEqual(C.pickDevice('Available devices:\n'), null);
 for (const p of [M.RUNTIME, ...Object.values(M.MODELS)]) assert(/^https:\/\/(github\.com\/ggml-org|huggingface\.co\/google)\//.test(p.url) && /^[0-9a-f]{64}$/.test(p.sha256) && p.size > 1e6, 'parte invalida ' + p.file);
+const { mdLite } = require('../src/renderer/md');
+const out = mdLite('Resumo.\n1. **Disco**: cheio [P1]\n   O que fazer: limpar\n2. DNS [P2, B1]\n- <img src=x> [P9]', new Set(['P1', 'P2', 'B1']));
+assert(out.startsWith('<p>Resumo.</p><ol><li value="1"><b>Disco</b>') && out.includes('data-cite="P1"') && out.includes('data-cite="B1"') && out.includes('<span class="cs-sub">O que fazer'), out);
+assert(!out.includes('<img') && out.includes('&lt;img') && out.includes('[P9]') && out.endsWith('</ul>'), 'html escapado e etiqueta inexistente fica como texto');
 console.log('consultant OK');

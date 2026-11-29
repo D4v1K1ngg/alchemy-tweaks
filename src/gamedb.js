@@ -42,6 +42,11 @@ const GAMES = [
   { id: 'warframe', name: 'Warframe', kind: 'aaa', steam: '230410', exe: 'Warframe.x64.exe', launch: '', tips: ['Em Configurações > Gráficos, "Taxa de quadros" travada na taxa do monitor evita aquecimento desnecessário.'] },
   { id: 'marvelrivals', name: 'Marvel Rivals', kind: 'shooter', steam: '2767030', exe: 'Marvel-Win64-Shipping.exe', launch: '', tips: ['Ative o NVIDIA Reflex, reduza efeitos e sombras e deixe a "Escala de renderização" em 100% com DLSS/FSR em Qualidade se precisar de FPS.'] },
   { id: 'overwatch', name: 'Overwatch 2', kind: 'shooter', steam: '2357570', exe: 'Overwatch.exe', launch: '', tips: ['Use "Tela cheia" com Reflex ligado e limite de FPS um pouco acima da taxa do monitor; reduza "Qualidade de sombras" e "Qualidade de efeitos" primeiro.'] },
+  { id: 'sonsforest', name: 'Sons Of The Forest', kind: 'aaa', steam: '1326470', exe: 'SonsOfTheForest.exe', launch: '', tips: ['Se faltar FPS, use DLSS (placas RTX) ou FSR em Qualidade e reduza distância de visão, sombras e sombras de contato antes das texturas.'] },
+  { id: 'forzah5', name: 'Forza Horizon 5', kind: 'aaa', steam: '1551360', exe: 'ForzaHorizon5.exe', launch: '', tips: ['Use o benchmark do próprio jogo, nas opções de vídeo, depois de cada mudança: ele mede sempre a mesma cena.', 'Se o limite for o processador, reduza primeiro a qualidade de geometria e de textura do ambiente.'] },
+  { id: 'bodycam', name: 'Bodycam', kind: 'shooter', steam: '2406770', exe: 'Bodycam-Win64-Shipping.exe', launch: '', tips: ['Use DLSS, FSR ou XeSS em Qualidade e desligue o desfoque de movimento.', 'Comece com a geração de quadros desligada: ela aumenta o número de FPS, mas não deixa o comando mais rápido.'] },
+  { id: 'nsuns4', name: 'NARUTO SHIPPUDEN: Ultimate Ninja STORM 4', kind: 'generic', steam: '349040', exe: 'NSUNS4.exe', launch: '', tips: ['O jogo vai até 60 FPS, e há relatos de câmera lenta quando o PC não sustenta essa taxa: nesse caso reduza a resolução ou o antialiasing.'] },
+  { id: 'l4d2', name: 'Left 4 Dead 2', kind: 'generic', steam: '550', exe: 'left4dead2.exe', launch: '', tips: ['Nas opções de vídeo avançadas, teste a renderização multinúcleo ligada e desligada e fique com a que ficar mais lisa no seu PC.'] },
 ];
 
 module.exports = { KINDS, GAMES };

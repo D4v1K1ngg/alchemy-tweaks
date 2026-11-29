@@ -1,7 +1,7 @@
 // Shell: navegacao, logs, banner de admin e metricas ao vivo.
 let current = null;
 const SECTIONS = [
-  ['Início', 'home', ['home']], ['Diagnóstico', 'diag', ['diag', 'consult']], ['Tweaks', 'tweaks', ['tweaks']],
+  ['Início', 'home', ['home']], ['IA', 'spark', ['consult']], ['Diagnóstico', 'diag', ['diag']], ['Tweaks', 'tweaks', ['tweaks']],
   ['Jogos', 'joy', ['games', 'gamemode', 'overlay']], ['Desempenho', 'fps', ['game', 'lab', 'bench', 'hardware']],
   ['Rede e USB', 'net', ['network', 'usb', 'advanced']], ['Manutenção', 'clean', ['cleanup', 'winhealth', 'apps', 'setup']], ['Ajuda', 'docs', ['docs']],
 ];
@@ -54,6 +54,9 @@ function addLog(line) {
   addEventListener('keydown', e => {
     if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if (current !== 'tweaks') go('tweaks'); Pages.tweaks.focusSearch(); }
   });
+
+  // fase de captura: o botão da IA fica dentro de cartões clicáveis, que não devem reagir a ele
+  addEventListener('click', e => { const b = e.target.closest?.('[data-ai]'); if (!b) return; e.stopPropagation(); go('consult', { ask: b.dataset.ai }); }, true);
 
   S.logs.forEach(l => { const m = l.match(/\] \[(\w+)\]/); $('#logText').append(el('span', m ? 'l-' + m[1] : '', esc(l) + '\n')); });
   window.api.onLog(l => { addLog(l); if (current === 'home') Pages.home.render($('#page .page-in'), {}); });

@@ -23,6 +23,7 @@ function paint() {
   $('#bn-hist', root).innerHTML = h?.length ? `<table class="tbl"><thead><tr><th>Medição</th><th>Data</th><th>Tweaks</th><th>CPU</th><th>RAM</th><th>Escrita</th><th>Timer (ms)</th></tr></thead><tbody>${[...h].reverse().map(x => `<tr><td><b>${esc(x.label)}</b>${x.base ? ' <span class="badge applied">baseline</span>' : ''}</td><td>${fmtDate(x.at)}</td><td>${x.applied}</td>
     <td>${x.cpu} ${fmtDelta(x.delta?.cpu)}</td><td>${x.mem} ${fmtDelta(x.delta?.mem)}</td><td>${x.write} ${fmtDelta(x.delta?.write)}</td><td>${x.latency.avg} ${fmtDelta(x.delta?.latAvg)}</td></tr>`).join('')}</tbody></table>` : '';
   $('#bn-clear', root).hidden = !h?.length;
+  $('#bn-ai', root).innerHTML = h?.length && !B.running ? aiButton('Analise o meu último benchmark.') : '';
 }
 
 async function run() {
@@ -40,7 +41,7 @@ Pages.bench = {
   async render(r) {
     root = r;
     r.innerHTML = `<div class="nw"><div class="page-head"><h1>Benchmark antes/depois</h1><span class="sub-note">Compare o PC antes e depois de aplicar tweaks</span></div>
-      <div class="panel"><div class="bn-bar"><input id="bn-label" class="inp" placeholder="Nome da medição (ex: depois do perfil E-sport)" maxlength="40"><button class="btn primary" id="bn-run">Rodar benchmark</button><button class="btn ghost" id="bn-clear" hidden>Limpar histórico</button></div>
+      <div class="panel"><div class="bn-bar"><input id="bn-label" class="inp" placeholder="Nome da medição (ex: depois do perfil E-sport)" maxlength="40"><button class="btn primary" id="bn-run">Rodar benchmark</button><button class="btn ghost" id="bn-clear" hidden>Limpar histórico</button><span id="bn-ai"></span></div>
         <p class="s">A primeira medição vira a <b>baseline</b>; as seguintes mostram a variação (%) contra ela. São micro-testes sintéticos: use para ver tendência, não como nota absoluta. O timer mede a precisão real de <code>setTimeout(1)</code> — onde tweaks de timer aparecem.</p>
         <div id="bn-state"></div></div>
       <div id="bn-cards" class="bn-grid"></div><div class="panel" style="margin-top:14px;padding:6px 12px"><div id="bn-hist"></div></div></div>`;

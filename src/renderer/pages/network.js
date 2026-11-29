@@ -70,6 +70,7 @@ function paintResult() {
       </div></div>
     <div class="diag"><p class="lead">${esc(a.summary)}</p>${list('Diagnóstico', a.causes)}${list('O que verificar', a.check)}${list('Solução recomendada', a.fix)}${list('Benefícios esperados', a.gain)}
       ${a.note ? `<p class="s">${esc(a.note)}</p>` : ''}
+      <div class="btnrow">${aiButton('Analise o resultado do teste de internet que acabei de fazer.')}</div>
       ${a.canFixLocal ? `<button class="btn primary" id="nw-fix">Aplicar correção local de rede (${FIX_TWEAKS.length} tweaks)</button>` : ''}</div>`;
   $('#nw-fix', root)?.addEventListener('click', () => { go('tweaks', { select: FIX_TWEAKS }); });
 }

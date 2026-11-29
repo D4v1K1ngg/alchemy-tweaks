@@ -46,6 +46,15 @@ assert((marked.match(/class="cs-gen"/g) || []).length === 2 && /<p class="cs-gen
   assert.strictEqual(K.relevantFacts(['meu programa'], fs2).length, 0, '"ram" dentro de outra palavra');
   const rem = C.remind([{ role: 'user', content: 'oi' }], [{ tag: 'B1', title: 'T', text: 'x' }]); assert(rem[0].content.startsWith('oi\n\n(') && rem[0].content.includes('[B1] T: x'));
   // guia do app, resultados de testes e botões
+  // botão "Analisar com IA" numa captura antiga e num jogo
+  const caps = [{ name: 'Antiga', process: 'a.exe', at: '2026-01-02T10:00:00', fpsAvg: 50 }, { name: 'Nova', process: 'b.exe', at: '2026-02-03T11:00:00', fpsAvg: 90 }];
+  const when = new Date(caps[0].at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const asked = K.captureDocs(caps, `Analise a captura "Antiga" de ${when}.`);
+  assert(asked.length === 1 && /PEDIDA/.test(asked[0].text) && /a\.exe/.test(asked[0].text));
+  assert(K.captureDocs(caps).length === 2);
+  const picked = await K.select(['Analise o jogo Meu Jogo: o que vale a pena fazer?'], { captures: caps, games: [{ name: 'Meu Jogo', kindLabel: 'Jogo', tips: [], size: 3 * 2 ** 30, disk: { letter: 'E', media: 'HDD' }, advice: ['Está em um HD.'] }] }, [], null);
+  const shown = K.relevantFacts(['Analise o jogo Meu Jogo: o que vale a pena fazer?'], [], picked);
+  assert(shown.length === 1 && /unidade E:, que é um HD/.test(shown[0].text) && /3 GB/.test(shown[0].text), JSON.stringify(shown));
   const guide = require('../src/consultant-guide'), store = require('../src/tests-store'), os = require('os'), fs = require('fs'), path = require('path');
   const ids = ['home', 'diag', 'consult', 'tweaks', 'games', 'gamemode', 'overlay', 'game', 'lab', 'bench', 'hardware', 'network', 'usb', 'advanced', 'cleanup', 'winhealth', 'apps', 'setup', 'docs'];
   assert.deepStrictEqual(guide.SCREENS.map(s => s[0]), ids, 'o guia cobre todas as telas do menu');

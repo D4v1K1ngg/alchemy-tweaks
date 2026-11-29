@@ -57,7 +57,7 @@ contextBridge.exposeInMainWorld('api', {
     ask: a => ipcRenderer.invoke('cs:ask', a), stop: () => ipcRenderer.invoke('cs:stop'), related: q => ipcRenderer.invoke('cs:related', q),
     onProgress: cb => ipcRenderer.on('cs:progress', (_e, p) => cb(p)), onToken: cb => ipcRenderer.on('cs:token', (_e, t) => cb(t)), onFacts: cb => ipcRenderer.on('cs:facts', (_e, f) => cb(f)) },
   syncTitlebar: () => ipcRenderer.invoke('titlebar:sync'),
-  games: { scan: () => ipcRenderer.invoke('games:scan'), gpu: a => ipcRenderer.invoke('games:gpu', a), add: () => ipcRenderer.invoke('games:add'), remove: id => ipcRenderer.invoke('games:remove', id) },
+  games: { scan: () => ipcRenderer.invoke('games:scan'), gpu: a => ipcRenderer.invoke('games:gpu', a), add: () => ipcRenderer.invoke('games:add'), remove: id => ipcRenderer.invoke('games:remove', id), hide: a => ipcRenderer.invoke('games:hide', a), exe: a => ipcRenderer.invoke('games:exe', a) },
   overlay: { get: () => ipcRenderer.invoke('overlay:get'), set: p => ipcRenderer.invoke('overlay:set', p), toTray: () => ipcRenderer.invoke('overlay:to-tray'), onChange: cb => ipcRenderer.on('overlay:changed', (_e, s) => cb(s)) },
   openLogs: () => ipcRenderer.invoke('open-logs'),
   onLog: cb => ipcRenderer.on('log', (_e, line) => cb(line)),

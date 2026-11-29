@@ -376,9 +376,12 @@ ipcMain.handle('cs:remove', (_e, key) => consultant().remove(key));
 const knowledge = require('./consultant-knowledge');
 const guide = require('./consultant-guide');
 const readFileJson = (name, fallback) => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), name), 'utf8')); } catch { return fallback; } };
-function appData() {
+async function appData() {
   let games = [];
-  try { games = gamesm.detectAll(process.env, readJson(myGamesFile(), [])).games.map(g => { const p = gamesm.profileFor(g); return { name: g.name, kindLabel: p.kind.label, tips: p.tips, drive: /^[a-z]:/i.test(g.exePath || '') ? g.exePath.slice(0, 2).toUpperCase() : null }; }); } catch (e) { log('WARN', `Consultor: jogos não lidos (${e.message})`); }
+  try {
+    const hidden = new Set(readJson(hiddenFile(), []));
+    games = (await library()).filter(g => !hidden.has(g.id)).map(g => { const p = gamesm.profileFor(g); return { name: g.name, kindLabel: p.kind.label, tips: p.tips, disk: g.disk, size: g.size, advice: g.advice.map(a => a.text) }; });
+  } catch (e) { log('WARN', `IA: jogos não lidos (${e.message})`); }
   return { captures: readFileJson('captures.json', []), applied: readApplied(), history: readDiag(), games, tests: testStore.read(testsFile()), bench: bench.read(benchFile()) };
 }
 ipcMain.handle('cs:ask', async (_e, a) => {
@@ -387,7 +390,7 @@ ipcMain.handle('cs:ask', async (_e, a) => {
   const last = questions.at(-1) || '', direct = guide.direct(last);
   if (direct) return { ...direct, direct: true };   // "onde fica" e "faça o teste": responde o código, na hora
   const rank = assistant().status().installed ? async (q, docs, n) => (await assistant().related(q, docs, n)).tags : null;
-  const extra = await knowledge.select(questions, appData(), engine.tweaks, rank);
+  const extra = await knowledge.select(questions, await appData(), engine.tweaks, rank);
   const facts = knowledge.relevantFacts(questions, consultCore.tagged(r), extra);
   win?.webContents.send('cs:facts', facts);   // o quadro aparece antes de a IA comecar a escrever
   const res = await consultant().ask(a.key, r, a.messages, { extra, facts });
@@ -645,16 +648,57 @@ const myGamesFile = () => path.join(app.getPath('userData'), 'my-games.json');
 const gprefFile = () => path.join(app.getPath('userData'), 'game-gpu-prev.json');
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 let gameExes = new Set();
+const hiddenFile = () => path.join(app.getPath('userData'), 'hidden-games.json');
+const exesFile = () => path.join(app.getPath('userData'), 'game-exes.json');
+// jogos detectados, com o executável que o dono confirmou, o disco, as capturas e os conselhos calculados
+async function library() {
+  const chosen = readJson(exesFile(), {}), captures = readJson(path.join(app.getPath('userData'), 'captures.json'), []);
+  const all = gamesm.detectAll(process.env, readJson(myGamesFile(), [])).games;
+  return Promise.all(all.map(async g => {
+    const mine = chosen[g.id] && fs.existsSync(chosen[g.id]) ? { exePath: chosen[g.id], exeName: path.basename(chosen[g.id]), exeGuess: false } : {};
+    const x = { ...g, ...mine }, exe = String(x.exeName || '').toLowerCase();
+    const own = captures.filter(c => exe && String(c.process || '').toLowerCase() === exe), disk = await gamesm.diskOf(x.dir || x.exePath);
+    return { ...x, disk, captures: own.length, lastCapture: own.at(-1) ? { at: own.at(-1).at, fpsAvg: own.at(-1).fpsAvg, fps1Low: own.at(-1).fps1Low } : null, advice: gamesm.advise({ disk, captures: own }) };
+  }));
+}
+const coverCache = new Map();
+async function coverOf(g) {   // capa da Steam; sem ela, o ícone do executável
+  const key = `${g.id}|${g.exePath}`; if (coverCache.has(key)) return coverCache.get(key);
+  let art = null;
+  try {
+    const file = gamesm.steamCover(gamesm.steamRootsFor(), g.appid);
+    if (file) art = { src: `data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}` };
+    else if (g.exePath) art = { src: (await app.getFileIcon(g.exePath, { size: 'large' })).toDataURL(), icon: true };
+  } catch (e) { log('WARN', `Capa de ${g.name} não lida (${e.message})`); }
+  coverCache.set(key, art); return art;
+}
+const guessed = new Map();   // id -> executável mostrado na tela, para o dono confirmar
 ipcMain.handle('games:scan', async () => {
-  const customs = readJson(myGamesFile(), []);
-  const r = gamesm.detectAll(process.env, customs), inGm = new Set((gm?.settings.games || []).map(x => x.toLowerCase()));
-  gameExes = new Set(r.games.map(g => g.exePath).filter(Boolean));
-  const games = await Promise.all(r.games.map(async g => {
+  const hidden = new Set(readJson(hiddenFile(), [])), inGm = new Set((gm?.settings.games || []).map(x => x.toLowerCase()));
+  const all = await library();
+  gameExes = new Set(all.map(g => g.exePath).filter(Boolean)); guessed.clear(); all.forEach(g => guessed.set(g.id, g.exePath));
+  const games = await Promise.all(all.map(async g => {
     const p = gamesm.profileFor(g);
-    return { ...g, kindLabel: p.kind.label, tips: p.tips, tweaks: p.kind.tweaks.map(id => { const t = engine.byId.get(id); return { id, nome: t.nome, evidence: t.evidence, risk: t.risk }; }),
+    return { ...g, hidden: hidden.has(g.id), art: await coverOf(g), kindLabel: p.kind.label, tips: p.tips, tweaks: p.kind.tweaks.map(id => { const t = engine.byId.get(id); return { id, nome: t.nome, evidence: t.evidence, risk: t.risk }; }),
       inGameMode: inGm.has(String(g.exeName || '').toLowerCase()), gpuHigh: g.exePath ? /GpuPreference=2/.test(await gamesm.gpuGet(g.exePath) || '') : false };
   }));
-  return { games, unknownSteam: r.unknownSteam };
+  return { games };
+});
+ipcMain.handle('games:hide', (_e, { id, on }) => {
+  const list = new Set(readJson(hiddenFile(), [])); on ? list.add(String(id)) : list.delete(String(id));
+  fs.writeFileSync(hiddenFile(), JSON.stringify([...list])); return true;
+});
+// confirma o executável adivinhado ou deixa o dono escolher outro
+ipcMain.handle('games:exe', async (_e, { id, pick }) => {
+  let p = guessed.get(id);
+  if (!guessed.has(id)) return { error: 'Jogo não reconhecido.' };
+  if (pick) {
+    const r = await dialog.showOpenDialog(win, { title: 'Selecione o executável do jogo', defaultPath: p ? path.dirname(p) : undefined, properties: ['openFile'], filters: [{ name: 'Executável', extensions: ['exe'] }] });
+    if (r.canceled || !r.filePaths[0]) return { canceled: true };
+    p = r.filePaths[0];
+  }
+  if (!gamesm.okExe(p)) return { error: 'Caminho inválido para um jogo.' };
+  fs.writeFileSync(exesFile(), JSON.stringify({ ...readJson(exesFile(), {}), [id]: p })); gameExes.add(p); return { ok: true };
 });
 ipcMain.handle('games:gpu', async (_e, { exe, on }) => {
   if (!gameExes.has(exe) || !fs.existsSync(exe)) return { error: 'Executável não reconhecido.' };

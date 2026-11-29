@@ -44,7 +44,7 @@ function detail(r) {
   const full = !!r.timeline, tabs = [['frames', 'Frametime'], ...(r.sensors?.length ? [['sensors', 'Sensores']] : []), ...(full ? [['dist', 'Distribuição'], ['events', `Travadinhas (${r.eventCount})`]] : [])];
   if (!tabs.some(t => t[0] === G.tab)) G.tab = 'frames';
   return `<div class="panel" style="margin-top:14px"><div class="panel-h"><div><h3>${esc(r.name || r.process)}</h3><div class="s">${esc(r.process)} · ${fmtDate(r.at)} · ${n(r.frames)} quadros em ${n(r.seconds, ' s')}${r.mode ? ` · ${esc(r.mode)}` : ''}</div></div>
-      <div class="btnrow"><button class="btn small" data-exp="csv" ${full ? '' : 'disabled'}>CSV</button><button class="btn small" data-exp="png" ${full ? '' : 'disabled'}>Imagem</button><button class="btn small" data-exp="html">Relatório</button></div></div>
+      <div class="btnrow">${aiButton(`Analise a captura "${r.name || r.process}" de ${fmtWhen(r.at)}.`)}<button class="btn small" data-exp="csv" ${full ? '' : 'disabled'}>CSV</button><button class="btn small" data-exp="png" ${full ? '' : 'disabled'}>Imagem</button><button class="btn small" data-exp="html">Relatório</button></div></div>
     <div class="cp-names"><input id="cp-name" class="inp" maxlength="80" value="${esc(r.name || '')}" placeholder="Nome da captura"><input id="cp-onote" class="inp" maxlength="120" value="${esc(r.note || '')}" placeholder="Observação"></div>
     <div class="cp-tiles">${tiles.map(([k, v, u]) => `<div><small>${k}</small><b>${n(v, u)}</b></div>`).join('')}</div>
     <div class="pm-verdict"><span class="badge ${BOUND[r.bound]?.[0] || ''}">${BOUND[r.bound]?.[1] || '—'}</span><b>${esc(r.title || '')}</b>${(r.advice || []).map(a => `<p>${esc(a)}</p>`).join('')}

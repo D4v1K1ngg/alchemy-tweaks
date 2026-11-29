@@ -30,7 +30,7 @@ function cardFor(t) {
   c.innerHTML = `<div class="info">
       <div class="row"><span class="name">${esc(t.nome)}</span>${t.risk === 'BAIXO RISCO' ? '' : `<span class="badge ${rc}">${rl}</span>`}${EVID[t.evidence] ? `<span class="badge ${EVID[t.evidence][0]}" title="${esc(t.evidenceNote)}">${EVID[t.evidence][1]}</span>` : ''}${S.applied[t.id] ? '<span class="badge applied">Aplicado</span>' : ''}${t.dup ? `<span class="badge ev-none">Repetido do #${t.dup}</span>` : ''}</div>
       <p class="desc">${esc(t.desc)}</p>
-      <div class="more"><div><b>Risco (${rl.toLowerCase()}):</b> ${esc(t.riskMsg)}</div><div style="margin-top:4px"><b>Benefício:</b> ${esc(t.benefit)}</div>${t.evidenceNote ? `<div style="margin-top:4px"><b>Evidência:</b> ${esc(t.evidenceNote)}</div>` : ''}<div class="s" style="margin-top:4px">Tweak #${t.id}</div></div>
+      <div class="more"><div><b>Risco (${rl.toLowerCase()}):</b> ${esc(t.riskMsg)}</div><div style="margin-top:4px"><b>Benefício:</b> ${esc(t.benefit)}</div>${t.evidenceNote ? `<div style="margin-top:4px"><b>Evidência:</b> ${esc(t.evidenceNote)}</div>` : ''}<div class="s" style="margin-top:4px">Tweak #${t.id}</div><div class="btnrow" style="margin-top:6px">${aiButton(`Para que serve o ajuste #${t.id} e vale a pena no meu PC?`, 'Perguntar à IA')}</div></div>
     </div><button class="expand" title="Detalhes">⌄</button><span class="switch" role="switch"></span>`;
   c.querySelector('.expand').onclick = e => { e.stopPropagation(); c.classList.toggle('open'); };
   c.onclick = () => { if (T.busy) return; toggle(t.id); c.classList.toggle('sel', T.sel.has(t.id)); updateBar(); };

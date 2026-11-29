@@ -1,4 +1,4 @@
-// Consultor: a conversa com a IA é o centro da tela; as pendências do diagnóstico ficam numa segunda visão.
+// Tela IA (antigo Consultor): a conversa com a IA é o centro da tela; as pendências do diagnóstico ficam numa segunda visão.
 // Com um modelo instalado há conversa; só com o assistente, a busca mostra as medições relacionadas (sem texto gerado).
 (() => {
 const C = { d: null, msgs: [], key: null, q: '', busy: false, error: '', hits: null, pct: 0, at: null, view: 'chat', focus: null, models: false };
@@ -16,7 +16,7 @@ const IDEAS = [
 const STOPS = { net: () => window.api.netCancel(), latency: () => window.api.hw.cancel(), stress: () => window.api.hw.cancel() };
 const RUN = {
   net: async () => { const q = await window.api.netQuick(); const r = await window.api.netBloat(); return r.error || r.cancelled ? r : q; },
-  bench: () => window.api.bench.run({ label: 'Pelo Consultor' }),
+  bench: () => window.api.bench.run({ label: 'Pela IA' }),
   latency: () => window.api.hw.latency({ seconds: 10 }),
   stress: () => window.api.hw.stress({ seconds: 25 }),
 };
@@ -145,9 +145,10 @@ window.api.cs.onFacts(f => { const m = C.msgs.at(-1); if (C.busy && m?.role === 
 window.api.cs.onProgress(p => { C.pct = Math.floor(p.done / p.total * 100); const t = root && $('#cs-pct', root), i = root && $('#cs-prog', root); if (t) t.textContent = `${C.pct}%`; if (i) i.style.width = `${C.pct}%`; });
 
 Pages.consult = {
-  title: 'Consultor', icon: 'diag', state: C,
-  render(r) {
+  title: 'IA', icon: 'spark', state: C,
+  render(r, params = {}) {
     root = r;
+    if (params.ask && C.busy) toast('A IA ainda está respondendo.');
     r.innerHTML = '<div class="cs-wrap" id="cs-body"><div class="muted-note">Lendo o diagnóstico…</div></div>';
     r.addEventListener('submit', e => { e.preventDefault(); send($('#cs-q', r).value); });
     r.addEventListener('input', e => { if (e.target.id === 'cs-q') C.q = e.target.value; });
@@ -172,7 +173,12 @@ Pages.consult = {
       else if (a === 'new') { C.msgs = []; C.error = ''; draw('top'); }
     });
     if (C.d) draw();
-    refresh();
+    refresh().then(() => {   // pergunta vinda de um botão "Analisar com IA": conversa nova
+      if (!params.ask || C.busy || root !== r) return;
+      C.view = 'chat';
+      if (!C.d.report) { C.q = params.ask; return draw(); }
+      C.msgs = []; send(params.ask);
+    });
   },
   destroy() { root = null; },
 };

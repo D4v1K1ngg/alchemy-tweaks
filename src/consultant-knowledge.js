@@ -15,6 +15,9 @@ function compare(now, before) {
   return `Comparação já calculada, da captura anterior (${date(before.at)}) para a mais recente (${date(now.at)}): ${parts.join('; ')}.${before.process !== now.process ? ' Atenção: são programas diferentes.' : ''}`;
 }
 
+// como uma captura é citada numa pergunta (o botão "Analisar com IA" escreve exatamente isto)
+const captureRef = c => `captura "${c.name || c.process}" de ${date(c.at)}`;
+
 // o que a captura mostra sobre a causa de um quadro lento: calculado aqui, o modelo culpava o gargalo geral
 function cause({ ft, cpuBusy: c, gpuBusy: g }) {
   if (c == null || g == null) return '';
@@ -22,20 +25,21 @@ function cause({ ft, cpuBusy: c, gpuBusy: g }) {
   return ` (CPU ${c} ms, GPU ${g} ms: ${who})`;
 }
 
-function captureDocs(captures = []) {
-  const last = [...captures].reverse().slice(0, 3);
+function captureDocs(captures = [], question = '') {
+  const asked = captures.find(c => question.includes(captureRef(c)));
+  const last = asked ? [asked] : [...captures].reverse().slice(0, 3);
   return last.map((c, i) => {
     const s = c.eventCount ?? c.stutters;
     const parts = [`programa ${c.process}`, `${date(c.at)}`, c.seconds != null && `${c.seconds} s`, `FPS médio ${c.fpsAvg} FPS`, c.fps1Low != null && `1% low ${c.fps1Low} FPS`, c.fps01Low != null && `0,1% low ${c.fps01Low} FPS`, s != null && `${s} travadinhas`,
       BOUND[c.bound] && `análise: ${BOUND[c.bound]}`, c.sensorSummary?.temp && `temperatura máxima da placa durante esta captura ${c.sensorSummary.temp.max} °C`, c.sensorSummary?.limited && `placa limitada em ${c.sensorSummary.limited.pct}% do tempo (${c.sensorSummary.limited.main})`, c.ftP99 != null && `99% dos quadros levaram até ${c.ftP99} ms`, c.cpuBusy != null && c.gpuBusy != null && `por quadro, CPU ocupada ${c.cpuBusy} ms e GPU ocupada ${c.gpuBusy} ms`, c.note && `observação do usuário: ${c.note}`];
     const worst = i === 0 ? [...(c.events || [])].sort((a, b) => b.ft - a.ft).slice(0, 3).map(e => `aos ${e.t} s um quadro levou ${e.ft} ms${cause(e)}`) : [];
     if (worst.length) parts.push(`piores travadinhas: ${worst.join(', ')}`);
-    return { tag: `C${i + 1}`, title: `Captura ${c.name || c.process}`, text: `${i === 0 ? 'Captura MAIS RECENTE (use esta, salvo se pedirem comparação)' : 'Captura ANTIGA'}: ${parts.filter(Boolean).join('; ')}.${c.advice?.length ? ` Conclusão do analisador: ${c.advice.join(' ')}` : ''}${i === 0 && last[1] ? ` ${compare(c, last[1])}` : ''}`, go: ['game'] };
+    return { tag: `C${i + 1}`, title: `Captura ${c.name || c.process}`, text: `${asked ? 'Captura PEDIDA pelo dono (fale só desta)' : i === 0 ? 'Captura MAIS RECENTE (use esta, salvo se pedirem comparação)' : 'Captura ANTIGA'}: ${parts.filter(Boolean).join('; ')}.${c.advice?.length ? ` Conclusão do analisador: ${c.advice.join(' ')}` : ''}${i === 0 && last[1] ? ` ${compare(c, last[1])}` : ''}`, go: ['game'] };
   });
 }
 
-function fixedDocs({ captures, applied = {}, history = [] }, byId) {
-  const out = captureDocs(captures);
+function fixedDocs({ captures, applied = {}, history = [] }, byId, question = '') {
+  const out = captureDocs(captures, question);
   if (!out.length) out.push({ tag: 'C0', title: 'Capturas', text: 'Nenhuma captura de jogo registrada. Para medir FPS e travadas é preciso usar o Analisador de jogo.', go: ['game'] });
   const ids = Object.keys(applied).filter(id => byId.has(id)).sort((a, b) => applied[b] - applied[a]);
   out.push({ tag: 'A1', title: 'Ajustes aplicados', go: ['tweaks'], text: ids.length ? `${ids.length} ajuste(s) aplicados pelo app, do mais recente ao mais antigo: ${ids.slice(0, 12).map(id => `#${id} ${byId.get(id).nome} (${date(applied[id])})`).join('; ')}.` : 'Nenhum ajuste aplicado pelo app.' });
@@ -88,7 +92,7 @@ function searchable({ games = [], applied = {} }, tweaks) {
     ...tweaks.filter(t => !t.dup).map(t => ({ tag: `T${t.id}`, title: t.nome, evidence: t.desc, go: ['tweaks', t.id],
       text: `Ajuste do catálogo #${t.id} ${t.nome} (${applied[t.id] ? 'APLICADO neste PC' : 'NÃO aplicado neste PC'}): ${t.desc}. Risco ${t.risk.toLowerCase()}: ${t.riskMsg}${STATUS[t.evidence] ? ` Avaliação: ${STATUS[t.evidence]}.` : ''}${t.remove?.trim() ? ' Tem o botão Reverter.' : ' Não tem como desfazer.'}` })),
     ...games.map((g, i) => ({ tag: `J${i + 1}`, title: g.name, evidence: `jogo instalado, ${g.kindLabel || ''}: configurações e dicas`, go: ['games'], game: g.name,
-      text: `Jogo instalado: ${g.name}${g.kindLabel ? ` (${g.kindLabel})` : ''}.${g.drive ? ` Instalado na unidade ${g.drive}` : ' O app não sabe em qual unidade está instalado.'} Dicas do app: ${(g.tips || []).join(' ')}` })),
+      text: `Jogo instalado: ${g.name}${g.kindLabel ? ` (${g.kindLabel})` : ''}.${g.disk ? ` Instalado na unidade ${g.disk.letter}:${g.disk.media ? `, que é um ${g.disk.media === 'SSD' ? 'SSD' : 'HD'}` : ''}.` : ' O app não sabe em qual unidade está instalado.'}${g.size ? ` Ocupa ${Math.round(g.size / 2 ** 30)} GB.` : ''}${g.advice?.length ? ` O app concluiu: ${g.advice.join(' ')}` : ''} Dicas do app: ${(g.tips || []).join(' ') || 'nenhuma específica para este jogo.'}` })),
   ];
 }
 
@@ -107,7 +111,7 @@ async function select(questions, data, tweaks, rank) {
     const found = (rank && await rank(question, docs, 4)) || keywordRank(question, docs, 4);
     found.forEach(t => tags.size < 7 && tags.add(t));
   }
-  return [...fixedDocs(data, byId), ...testDocs(questions, data), ...guide.docs(questions, tweaks), ...docs.filter(d => tags.has(d.tag))].map(({ tag, title, text, go }) => ({ tag, title, text, go }));
+  return [...fixedDocs(data, byId, questions.at(-1) || ''), ...testDocs(questions, data), ...guide.docs(questions, tweaks), ...docs.filter(d => tags.has(d.tag))].map(({ tag, title, text, go }) => ({ tag, title, text, go }));
 }
 
 // quadro "o que foi medido sobre isso": escolhido por palavras, sem IA. [palavras da pergunta, ids de achados, trechos do app]
@@ -148,6 +152,7 @@ function relevantFacts(questions, findings, docs = []) {
     asked.forEach(t => docs.filter(d => d.tag === t).forEach(doc));
     if (GUIDE_Q.test(n)) docs.filter(d => d.tag[0] === 'G').forEach(doc);
     if (!out.length && TWEAK_Q.test(n) && !hits.length) docs.filter(d => d.tag[0] === 'T').slice(0, 3).forEach(doc);
+    if (!out.length && !/captura/.test(n)) docs.filter(d => d.tag[0] === 'J' && n.includes(norm(d.title))).forEach(doc);
     if (out.length) return out;
     // um achado por id antes de repetir (ex.: varios discos), para o quadro cobrir o assunto
     const lists = hits.flatMap(([, ids]) => ids.map(id => findings.filter(f => f.id === id || String(f.id).startsWith(`${id}.`))));

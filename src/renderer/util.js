@@ -8,6 +8,7 @@ const Pages = {};           // nome -> { title, icon, render(root, params), dest
 let go = () => {};          // definido pelo app.js
 
 const ICONS = {
+  spark: '<path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.500 15.500l.7 1.8 1.800.7-1.800.7-.7 1.8-.7-1.8-1.800-.7 1.800-.7z"/>',
   home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   tweaks: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   net: '<path d="M3 9a14 14 0 0 1 18 0M6 12.5a9 9 0 0 1 12 0M9 16a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="19" r=".8"/>',
@@ -28,6 +29,10 @@ const ICONS = {
   apps: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/>',
 };
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
+
+// leva a pergunta pronta para a tela IA (o clique é tratado em app.js)
+const aiButton = (q, label = 'Analisar com IA') => `<button class="btn small cs-ai" data-ai="${esc(q)}">${icon('spark')}${label}</button>`;
+const fmtWhen = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;

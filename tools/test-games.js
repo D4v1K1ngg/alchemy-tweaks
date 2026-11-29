@@ -24,7 +24,25 @@ assert(by.cs2 && by.cs2.exePath && /cs2\.exe$/i.test(by.cs2.exePath) && by.cs2.l
 assert(by.fortnite && by.fortnite.launcher === 'Epic Games' && by.fortnite.exeName === 'FortniteClient-Win64-Shipping.exe');
 assert(by.valorant && by.valorant.launcher === 'Riot Games');
 assert(Object.values(by).some(g => g.generic && g.name === 'Jogo Epic Qualquer')); assert(!Object.values(by).some(g => /Incompleto/.test(g.name)));
-assert.strictEqual(r.unknownSteam, 1);
+// biblioteca: o desconhecido aparece, programas da Steam não; o executável adivinhado vem marcado
+assert(by['steam:999999'] && by['steam:999999'].generic && by['steam:999999'].exeName === null);
+w(path.join(lib2, 'steamapps', 'appmanifest_111.acf'), '"AppState" { "appid" "111" "name" "Meu Jogo" "installdir" "MeuJogo" "SizeOnDisk" "2048" "LastPlayed" "1700000000" }');
+w(path.join(lib2, 'steamapps', 'appmanifest_228980.acf'), '"AppState" { "appid" "228980" "name" "Steamworks Common Redistributables" "installdir" "S" }');
+const mj = path.join(lib2, 'steamapps', 'common', 'MeuJogo');
+w(path.join(mj, 'MeuJogo.exe'), 'x'); w(path.join(mj, 'UnityCrashHandler64.exe'), 'x'.repeat(50)); w(path.join(mj, 'Engine', 'maior.exe'), 'x'.repeat(30));
+const r2 = G.match(G.detectSteam([steam, steam])).games, meu = r2.find(g => g.id === 'steam:111');
+assert(meu.exeName === 'MeuJogo.exe' && meu.exeGuess && meu.size === 2048 && meu.lastPlayed === 1700000000);
+assert(!r2.some(g => g.appid === '228980') && r2.filter(g => g.appid === '111').length === 1);
+w(path.join(mj, 'Bin', 'MeuJogo-Win64-Shipping.exe'), 'x'); assert(/Shipping\.exe$/.test(G.guessExe(mj, 'Meu Jogo')));
+// capa guardada pela Steam: em pé tem preferência
+w(path.join(steam, 'appcache', 'librarycache', '111', 'header.jpg')); w(path.join(steam, 'appcache', 'librarycache', '111', 'abc', 'library_600x900.jpg'));
+assert(/library_600x900/.test(G.steamCover([steam], '111')) && G.steamCover([steam], '../x') === null);
+// conselhos: só do que foi medido
+const GB = 2 ** 30, text = a => a.map(x => x.text).join(' ');
+const a1 = G.advise({ disk: { letter: 'E', media: 'HDD', free: 5 * GB, total: 900 * GB } });
+assert(/HD \(unidade E/.test(text(a1)) && /Pouco espaço/.test(text(a1)) && /não há captura/.test(text(a1)));
+const a2 = G.advise({ disk: { letter: 'C', media: 'SSD', free: 400 * GB, total: 900 * GB }, captures: [{ fpsAvg: 90, fps1Low: 60, bound: 'gpu', eventCount: 2 }] });
+assert(a2.every(x => x.sev === 'info') && /placa de vídeo/.test(text(a2)) && /Travadinhas nessa captura: 2/.test(text(a2)));
 // validacao de caminho do executavel (vai para o registro)
 assert(G.okExe('C:' + BS + 'Games' + BS + 'a b' + BS + 'cs2.exe'));
 for (const bad of ['cs2.exe', 'C:' + BS + 'x' + BS + 'a;b.exe', 'C:' + BS + 'x' + BS + 'a"b.exe', 'C:' + BS + 'x' + BS + 'run.bat', 'C:' + BS + 'x' + BS + 'a.dll', '']) assert(!G.okExe(bad), bad);

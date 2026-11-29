@@ -1,7 +1,7 @@
 // Shell: navegacao, logs, banner de admin e metricas ao vivo.
 let current = null;
 const SECTIONS = [
-  ['Início', 'home', ['home']], ['Diagnóstico', 'diag', ['diag']], ['Tweaks', 'tweaks', ['tweaks']],
+  ['Início', 'home', ['home']], ['Diagnóstico', 'diag', ['diag', 'consult']], ['Tweaks', 'tweaks', ['tweaks']],
   ['Jogos', 'joy', ['games', 'gamemode', 'overlay']], ['Desempenho', 'fps', ['game', 'lab', 'bench', 'hardware']],
   ['Rede e USB', 'net', ['network', 'usb', 'advanced']], ['Manutenção', 'clean', ['cleanup', 'winhealth', 'apps', 'setup']], ['Ajuda', 'docs', ['docs']],
 ];

@@ -138,7 +138,7 @@ async function disk() {
   }
   for (const v of arr(d.vols)) {
     const pct = v.size ? v.free / v.size * 100 : 100, e = `${v.letter}: ${gb(v.free)} GB livres de ${gb(v.size)} GB (${pct.toFixed(0)}%).`;
-    if (pct < 5 && v.free < 10 * 2 ** 30) f.push(F('disk.free.' + v.letter, 'disk', 'critical', `Pouco espaço em ${v.letter}:`, e, { impact: 'Windows e jogos ficam lentos e podem falhar ao atualizar.', fix: { type: 'nav', page: 'cleanup' } }));
+    if (pct < 5 && v.free < 10 * 2 ** 30) f.push(F('disk.free.' + v.letter, 'disk', 'critical', `Pouco espaço em ${v.letter}:`, e, { impact: 'Windows e jogos ficam lentos e podem falhar ao atualizar.', fix: { type: 'open', uri: 'ms-settings:storagesense' } }));
     else if (pct < 12) f.push(F('disk.free.' + v.letter, 'disk', 'warn', `Espaço baixo em ${v.letter}:`, e, { fix: { type: 'open', uri: 'ms-settings:storagesense' } }));
     else f.push(F('disk.free.' + v.letter, 'disk', 'ok', `Espaço em ${v.letter}:`, e));
   }
@@ -230,7 +230,10 @@ async function hardware(mach) {
     f.push(F('hw.cpu.temp', 'hw', t >= 95 ? 'critical' : t >= 85 ? 'warn' : t >= 75 ? 'info' : 'ok', 'Temperatura da CPU', `${adv.cpu.name}: ${t} °C${adv.cpu.load != null ? ` com ${Math.round(adv.cpu.load)}% de uso` : ''}${adv.cpu.hottestCore != null ? ` (núcleo mais quente ${adv.cpu.hottestCore} °C)` : ''}.`,
       t >= 75 ? { fix: { type: 'manual', text: 'Limpe o cooler, confira a pasta térmica e o fluxo de ar; rode o teste térmico na aba Hardware para ver se o clock cai.' } } : undefined));
     const stopped = (adv.fans || []).filter(x => x.rpm === 0 && t >= 70);
-    if (stopped.length) f.push(F('hw.fans', 'hw', 'warn', 'Ventoinha parada com a CPU quente', `${stopped.map(x => x.name).join(', ')} em 0 RPM com a CPU a ${t} °C.`, { fix: { type: 'manual', text: 'Verifique o conector da ventoinha e a curva de ventoinha na BIOS.' } }));
+    // saida sem ventoinha ligada tambem le 0 RPM: so e alerta quando nenhuma esta girando
+    const spinning = (adv.fans || []).some(x => x.rpm > 0);
+    if (stopped.length) f.push(F('hw.fans', 'hw', spinning ? 'info' : 'warn', spinning ? 'Saídas de ventoinha sem rotação' : 'Ventoinha parada com a CPU quente',
+      `${stopped.map(x => x.name).join(', ')} em 0 RPM com a CPU a ${t} °C.${spinning ? ' Outras ventoinhas estão girando: podem ser conectores sem nada ligado.' : ''}`, { fix: { type: 'manual', text: 'Se há ventoinha ligada nesses conectores, verifique o cabo e a curva de ventoinha na BIOS.' } }));
   }
   if (g.available) {
     const hot = g.temp != null && g.temp >= 85, idleHot = g.temp != null && g.util < 20 && g.temp >= 60;

@@ -599,3 +599,14 @@ h3 { font-size: 15px; font-weight: 600; }
 .as-head { display: flex; align-items: center; gap: 12px; } .as-head > div { flex: 1; min-width: 0; } .as-head .s { display: block; margin-top: 3px; }
 .as-item .chips { margin: 10px 0 0; } .as-answer { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
 .as-foot { margin-top: 8px; text-align: right; } .as-foot .link { color: var(--muted); }
+
+/* ---------- consultor ---------- */
+.cs-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; } @media (max-width: 1100px) { .cs-grid { grid-template-columns: minmax(0, 1fr); } }
+.cs-list { display: flex; flex-direction: column; gap: 8px; }
+.cs-item { padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--edge); }
+.cs-item.hit { border-color: var(--gold); box-shadow: var(--shadow); } .cs-item p { margin: 5px 0 0; font-size: 12.5px; color: var(--muted); } .cs-item p.how { color: var(--ink-2); } .cs-item .btn { margin-top: 8px; }
+.cs-tag { font-size: 11px; color: var(--muted); margin-right: 6px; }
+.cs-chat { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; margin-bottom: 10px; }
+.cs-msg { padding: 10px 14px; border-radius: 16px; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cs-msg.user { align-self: flex-end; max-width: 85%; background: var(--ink); color: var(--on-ink); } .cs-msg.assistant { background: var(--card); border: 1px solid var(--edge); }
+.cs-offer { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }

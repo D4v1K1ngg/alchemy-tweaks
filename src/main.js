@@ -361,6 +361,18 @@ ipcMain.handle('ai:cancel', () => assistant().cancel());
 ipcMain.handle('ai:remove', () => assistant().remove());
 ipcMain.handle('ai:search', (_e, q) => assistant().search(q));
 ipcMain.handle('ai:terms', () => shell.openExternal(assistantMod.TERMS));
+const consultMod = require('./consultant'), consultCore = require('./consultant-core');
+let consultantInstance = null;
+const consultant = () => (consultantInstance ||= consultMod.createConsultant({ dir: path.join(app.getPath('userData'), 'ia'), log,
+  onProgress: p => win?.webContents.send('cs:progress', p), onToken: t => win?.webContents.send('cs:token', t), busy: () => !!gm?.session || !!recorder?.busy }));
+const lastReport = () => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'diagnostics-last.json'), 'utf8')).result; } catch { return null; } };
+ipcMain.handle('cs:get', async () => { const r = lastReport(); return { report: r ? consultCore.view(r) : null, chat: await consultant().status(), search: assistant().status() }; });
+ipcMain.handle('cs:install', (_e, key) => consultant().install(key));
+ipcMain.handle('cs:cancel', () => consultant().cancel());
+ipcMain.handle('cs:remove', (_e, key) => consultant().remove(key));
+ipcMain.handle('cs:ask', (_e, a) => { const r = lastReport(); return r ? consultant().ask(a.key, r, a.messages) : { error: 'Faça o diagnóstico primeiro.' }; });
+ipcMain.handle('cs:stop', () => consultant().stop());
+ipcMain.handle('cs:related', (_e, q) => { const r = lastReport(); return r ? assistant().related(q, consultCore.tagged(r)) : { error: 'Faça o diagnóstico primeiro.' }; });
 let recorder = null, recBusy = false;
 
 // ---- overlay em jogo (comandado pela bandeja, pelo atalho ou pela aba Overlay) ----
@@ -389,7 +401,7 @@ const gmSession = () => path.join(app.getPath('userData'), 'gamemode-session.jso
 let gm, tray;
 
 const gmSave = () => { try { fs.writeFileSync(gmFile(), JSON.stringify({ ...gm.settings, history: gm.history }, null, 2)); } catch {} };
-function gmPush(ev) { win?.webContents.send('gm:event', ev); refreshTray(); }
+function gmPush(ev) { if (gm?.session) consultantInstance?.unload(); win?.webContents.send('gm:event', ev); refreshTray(); }
 
 function initGameMode() {
   let saved = {}; try { saved = JSON.parse(fs.readFileSync(gmFile(), 'utf8')); } catch {}
@@ -445,7 +457,7 @@ app.whenReady().then(() => {
   recorder.init(); refreshTray();
 });
 // ao sair no meio de uma sessao, restaura tudo (inclusive o plano de energia, que e assincrono) antes de fechar de verdade
-app.on('before-quit', e => { app.isQuitting = true; assistantInstance?.shutdown(); recorder?.shutdown(); overlay?.shutdown(); lhmod.stopAll(); gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
+app.on('before-quit', e => { app.isQuitting = true; consultantInstance?.shutdown(); assistantInstance?.shutdown(); recorder?.shutdown(); overlay?.shutdown(); lhmod.stopAll(); gm?.stop(); if (gm?.session) { e.preventDefault(); Promise.race([gm.end('app encerrado'), new Promise(r => setTimeout(r, 10000))]).finally(() => { if (gm.session) gm.session = null; app.quit(); }); } });
 
 ipcMain.handle('gm:get', () => ({ settings: gm.settings, status: gm.status(), defaults: { games: gmod.DEFAULT_GAMES, reduce: gmod.DEFAULT_REDUCE } }));
 ipcMain.handle('gm:set', (_e, s) => { gm.setSettings(s); gmSave(); refreshTray(); return gm.settings; });

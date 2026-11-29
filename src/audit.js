@@ -100,7 +100,10 @@ function memoryFindings(d, mach = {}) {
     : pct >= 75 ? F('mem.commit', 'mem', 'warn', 'Muita memória comprometida', `${gb(d.committed)} GB de ${gb(d.limit)} GB (${pct.toFixed(0)}%). Aumentar o pagefile ou fechar programas dá folga.`, { fix: { type: 'nav', page: 'cleanup' } })
     : F('mem.commit', 'mem', 'ok', 'Memória comprometida (commit)', `${gb(d.committed)} GB de ${gb(d.limit)} GB (${pct.toFixed(0)}%); ${gb(d.avail)} GB disponíveis agora.`));
   const faults = Math.round(d.faults || 0);
-  f.push(faults >= 300 ? F('mem.faults', 'mem', 'warn', 'Paginação intensa em disco (hard faults)', `${faults} leituras de paginação por segundo: o Windows está usando o disco como memória. Típico de pouca RAM livre.`, { impact: 'Travadas e carregamentos lentos.', fix: { type: 'manual', text: 'Feche programas pesados ou aumente a RAM.' } })
+  // muitas leituras com memoria sobrando costumam ser arquivos sendo carregados, nao falta de RAM
+  const low = d.avail < 4 * 2 ** 30;
+  f.push(faults >= 300 && low ? F('mem.faults', 'mem', 'warn', 'Paginação intensa em disco (hard faults)', `${faults} leituras de paginação por segundo: o Windows está usando o disco como memória. Típico de pouca RAM livre.`, { impact: 'Travadas e carregamentos lentos.', fix: { type: 'manual', text: 'Feche programas pesados ou aumente a RAM.' } })
+    : faults >= 300 ? F('mem.faults', 'mem', 'info', 'Muita leitura paginada do disco', `${faults} leituras por segundo no momento da medição, mas há ${gb(d.avail)} GB de memória disponíveis: costuma ser carregamento de arquivos, não falta de RAM.`)
     : faults >= 80 ? F('mem.faults', 'mem', 'info', 'Alguma paginação em disco', `${faults} leituras de paginação por segundo no momento da medição.`)
     : F('mem.faults', 'mem', 'ok', 'Paginação em disco', `${faults} leituras de paginação por segundo (baixo).`));
   const pf = arr(d.pf);

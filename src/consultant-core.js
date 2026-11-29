@@ -1,0 +1,58 @@
+// Consultor, parte sem efeitos: a análise escrita pelo código, o texto que o modelo recebe (o mesmo formato
+// que foi testado) e o que cada PC atende.
+const engine = require('./engine');
+const SCREEN = { cleanup: 'Limpeza', winhealth: 'Saúde do Windows', network: 'Rede', hardware: 'Hardware' };
+const SETTINGS = { 'ms-settings:storagesense': 'Armazenamento', 'ms-settings:display-advanced': 'Tela avançada', 'ms-settings:windowsupdate': 'Windows Update', 'ms-settings:network': 'Rede', 'windowsdefender:': 'Segurança do Windows' };
+const ORDER = { critical: 0, warn: 1, info: 2, ok: 3 };
+
+function fixText(f) {
+  const x = f.fix; if (!x) return '';
+  if (x.type === 'manual') return x.text;
+  if (x.type === 'nav') return `No Alchemy, abrir a tela ${SCREEN[x.page] || x.page}.`;
+  if (x.type === 'tweak') return `No Alchemy, aba Tweaks, ajuste #${x.id} (${engine.byId.get(x.id)?.nome}).`;
+  return `Abrir as Configurações do Windows (${SETTINGS[x.uri] || 'Sistema'}).`;
+}
+
+// achados em ordem de gravidade com a etiqueta que a IA cita: P = problema ou aviso, B = está bem
+function tagged(r) {
+  let p = 0, b = 0;
+  return [...r.findings].sort((a, c) => ORDER[a.sev] - ORDER[c.sev]).map(f => ({ ...f, tag: f.sev === 'ok' ? `B${++b}` : `P${++p}` }));
+}
+
+// o que a tela mostra
+const view = r => ({ at: r.at, score: r.overall, items: tagged(r).map(f => ({ tag: f.tag, sev: f.sev, title: f.title, evidence: f.evidence, impact: f.impact || '', how: fixText(f), fix: f.fix || null })) });
+
+function system(r) {
+  const m = r.machine, all = tagged(r), bad = all.filter(f => f.sev !== 'ok'), ok = all.filter(f => f.sev === 'ok');
+  return `Você é o assistente do Alchemy Tweaks, um consultor de desempenho de PC. Converse em português do Brasil, de forma direta e curta.
+Regras:
+1. Use SOMENTE os dados abaixo. Não invente medições, causas, ganhos de FPS, preços, menus ou programas.
+2. Depois de cada afirmação sobre este PC, cite a etiqueta de origem, como [P1] ou [B3].
+3. "Como resolver" é o único passo a passo permitido. Se os dados não respondem, diga que o diagnóstico não mediu isso.
+4. Você não executa nada no PC; só orienta. Nunca recomende desligar antivírus, firewall ou proteções.
+
+DADOS DO DIAGNÓSTICO:
+PC: ${m.type}; processador ${String(m.cpu).trim()}; placa de vídeo ${m.gpu}; ${m.ramGB} GB de RAM; sistema em ${m.sysMedia}; Windows build ${m.build}. Nota do diagnóstico: ${r.overall}/100.
+PROBLEMAS E AVISOS (gravidade critical > warn > info):
+${bad.map(f => `[${f.tag}] (${f.sev}) ${f.title}. Medido: ${f.evidence}${f.impact ? ` Impacto: ${f.impact}` : ''}${fixText(f) ? ` Como resolver: ${fixText(f)}` : ''}`).join('\n')}
+O QUE ESTÁ BEM:
+${ok.map(f => `[${f.tag}] ${f.title}: ${f.evidence}`).join('\n')}`;
+}
+
+// só as últimas perguntas vão junto, para caber no contexto
+function history(messages) {
+  const clean = (Array.isArray(messages) ? messages : []).filter(m => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string').map(m => ({ role: m.role, content: m.content.slice(0, 2000) })).slice(-9);
+  while (clean.length && clean[0].role !== 'user') clean.shift();
+  return clean;
+}
+
+// memória de vídeo medida nos testes: E4B cerca de 4,5 GB, 12B cerca de 8,3 GB (limites com folga, em GB)
+const fits = (vramGB, minGB) => vramGB >= minGB;
+// com placa integrada e dedicada, usa a dedicada
+function pickDevice(listing) {
+  const found = [...String(listing).matchAll(/^\s*(\w+\d+):\s*(.+?)\s*\((\d+)\s*MiB/gm)].map(m => ({ id: m[1], name: m[2], mib: +m[3] }));
+  const dedicated = found.filter(d => /nvidia|geforce|rtx|gtx|quadro|radeon rx|radeon pro|intel.*arc/i.test(d.name));
+  return (dedicated.length ? dedicated : found).sort((a, b) => b.mib - a.mib)[0]?.id || null;
+}
+
+module.exports = { fixText, tagged, view, system, history, fits, pickDevice };

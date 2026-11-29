@@ -26,7 +26,8 @@ assert(mf({}).every(x => x.sev === 'ok'), 'memoria saudavel: ' + mf({}).map(x =>
 assert(mf({ sticks: [{ cap: 16 * 2 ** 30, speed: 6000 }] }).find(x => x.id === 'mem.channels').sev === 'warn', 'canal unico em desktop');
 assert(mf({ sticks: [{ cap: 16 * 2 ** 30, speed: 6000 }] }, { laptop: true }).find(x => x.id === 'mem.channels').sev === 'info', 'um modulo em notebook so informa');
 assert(mf({ committed: 38 * 2 ** 30 }).find(x => x.id === 'mem.commit').sev === 'critical');
-assert(mf({ faults: 500 }).find(x => x.id === 'mem.faults').sev === 'warn');
+assert(mf({ faults: 500, avail: 1 * 2 ** 30 }).find(x => x.id === 'mem.faults').sev === 'warn');
+assert(mf({ faults: 500 }).find(x => x.id === 'mem.faults').sev === 'info', 'com memoria sobrando nao e falta de RAM');
 assert(mf({ pf: [] }).find(x => x.id === 'mem.pagefile').fix.id === '114');
 assert(mf({ comp: 3 * 2 ** 30 }).some(x => x.id === 'mem.compress'));
 

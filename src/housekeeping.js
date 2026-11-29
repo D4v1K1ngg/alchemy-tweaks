@@ -105,7 +105,7 @@ $vc = [bool](Get-Service amd3dvcacheSvc)
   if (raw.ramConf && raw.ramRated) {
     const low = raw.ramConf < raw.ramRated * 0.95;
     checks.push({ id: 'ram', status: low ? 'warn' : 'ok', title: 'Velocidade da memória (EXPO/XMP)',
-      text: low ? `A RAM roda a ${raw.ramConf} MHz, mas o módulo é de ${raw.ramRated} MHz. Ative o perfil EXPO/XMP na BIOS: é o ajuste de maior impacto em AMD.` : `A RAM roda a ${raw.ramConf} MHz (nominal ${raw.ramRated} MHz).` });
+      text: low ? `A RAM roda a ${raw.ramConf} MHz, mas o módulo é de ${raw.ramRated} MHz. Ative o perfil EXPO/XMP na BIOS: é o ajuste de maior impacto em AMD.` : Number(raw.ramConf) > Number(raw.ramRated) ? `A RAM roda a ${raw.ramConf} MHz, acima dos ${raw.ramRated} MHz padrão que o módulo informa: o perfil EXPO/XMP está ativo.` : `A RAM roda a ${raw.ramConf} MHz, a velocidade que o módulo informa.` });
   }
   const gmOn = raw.gameMode == null || Number(raw.gameMode) === 1;
   checks.push({ id: 'gamemode', status: gmOn ? 'ok' : 'warn', title: 'Modo de Jogo do Windows', text: gmOn ? 'Ligado.' : 'Desligado: aplique o tweak “Ativar Modo de Jogo”.', tweak: gmOn ? null : '140' });

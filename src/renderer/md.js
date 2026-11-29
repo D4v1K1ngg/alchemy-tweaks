@@ -1,9 +1,10 @@
 // Formata a resposta da IA: o texto é escapado primeiro e só depois ganha listas, negrito e as etiquetas clicáveis.
-function mdLite(text, tags = new Set()) {
+// mark: parágrafos e itens sem etiqueta do PC são marcados como conhecimento geral (perguntas e chamadas de lista não)
+function mdLite(text, tags = new Set(), mark = false) {
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const inline = s => esc(s)
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-    .replace(/\[((?:[PBCTJAH]\d+)(?:\s*[,;]\s*[PBCTJAH]\d+)*)\]/g, (all, list) => {
+    .replace(/\[((?:[PBCTJAHRG]\d+)(?:\s*[,;]\s*[PBCTJAHRG]\d+)*)\]/g, (all, list) => {
       const ids = list.split(/\s*[,;]\s*/);
       return ids.every(i => tags.has(i)) ? ids.map(i => `<button class="cs-cite" data-cite="${i}" title="Ver esta medição">${i}</button>`).join('') : all;
     });
@@ -20,6 +21,11 @@ function mdLite(text, tags = new Set()) {
     } else if (list && /^\s/.test(raw)) html = html.replace(/<\/li>$/, `<span class="cs-sub">${inline(line)}</span></li>`);
     else { close(); const head = line.match(/^#{1,4}\s+(.*)$/); html += head ? `<h4>${inline(head[1])}</h4>` : `<p>${inline(line)}</p>`; }
   }
-  close(); return html;
+  close();
+  if (!mark) return html;
+  return html.replace(/<(p|li)((?: value="\d+")?)>([\s\S]*?)<\/\1>/g, (all, tag, attr, inner) => {
+    const plain = inner.replace(/<[^>]+>/g, '').trim();
+    return inner.includes('data-cite') || /[?:]$/.test(plain) ? all : `<${tag}${attr} class="cs-gen" title="Conhecimento geral da IA, não conferido">${inner}</${tag}>`;
+  });
 }
 if (typeof module !== 'undefined') module.exports = { mdLite };

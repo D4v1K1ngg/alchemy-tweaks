@@ -68,19 +68,20 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
   }
 
   // responde em pedaços (onToken) e devolve o texto inteiro
-  // opts.free: conversa sem dados do PC; opts.extra: trechos do app escolhidos para a pergunta
+  // opts.extra: trechos do app escolhidos para a pergunta; opts.facts: medicoes ligadas a ela, repetidas junto da pergunta
   async function ask(key, report, messages, opts = {}) {
     if (!MODELS[key] || !installed(key)) return { error: 'Instale o consultor primeiro.' };
     if (busy()) return { error: 'Há um jogo ou uma captura em andamento. A conversa fica pausada para não disputar a placa de vídeo.' };
-    const turns = core.history(messages);
+    let turns = core.history(messages);
     if (!turns.length || turns.at(-1).role !== 'user') return { error: 'Escreva a sua pergunta.' };
+    turns = core.remind(turns, opts.facts);
     if (abort) return { error: 'Aguarde a resposta atual terminar.' };
     clearTimeout(idle); let text = '', mine = null;
     try {
       const s = await start(key);
       mine = abort = new AbortController();
       const r = await fetch(`${s.url}/v1/chat/completions`, { method: 'POST', headers: s.headers, signal: AbortSignal.any([mine.signal, AbortSignal.timeout(300000)]),
-        body: JSON.stringify({ messages: [{ role: 'system', content: opts.free ? core.FREE : core.system(report, opts.extra) }, ...turns], temperature: 0, max_tokens: 1400, stream: true, chat_template_kwargs: { enable_thinking: false } }) });
+        body: JSON.stringify({ messages: [{ role: 'system', content: core.system(report, opts.extra) }, ...turns], temperature: 0, max_tokens: 1400, stream: true, chat_template_kwargs: { enable_thinking: false } }) });
       if (!r.ok) throw new Error((await r.text()).includes('exceed') ? 'A conversa ficou longa demais. Comece uma nova.' : 'O modelo não respondeu.');
       const dec = new TextDecoder(); let buf = '';
       for await (const chunk of r.body) {
@@ -90,7 +91,7 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
           const t = JSON.parse(l.slice(6)).choices?.[0]?.delta?.content; if (t) { text += t; onToken(t); }
         }
       }
-      return text.trim() ? { text: text.trim(), risky: opts.free ? core.risky(text) : false } : { error: 'O modelo devolveu uma resposta vazia.' };
+      return text.trim() ? { text: text.trim(), risky: core.risky(text) } : { error: 'O modelo devolveu uma resposta vazia.' };
     } catch (e) {
       if (mine?.signal.aborted) return { text: text.trim(), stopped: true };
       log('WARN', `Consultor: ${e.message}`); return { error: e.message };

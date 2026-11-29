@@ -98,7 +98,7 @@ function memoryFindings(d, mach = {}) {
   const pct = d.limit ? d.committed / d.limit * 100 : 0;
   f.push(pct >= 90 ? F('mem.commit', 'mem', 'critical', 'Memória comprometida perto do limite', `${gb(d.committed)} GB de ${gb(d.limit)} GB (${pct.toFixed(0)}%): programas podem falhar ao pedir mais memória.`, { fix: { type: 'nav', page: 'cleanup' } })
     : pct >= 75 ? F('mem.commit', 'mem', 'warn', 'Muita memória comprometida', `${gb(d.committed)} GB de ${gb(d.limit)} GB (${pct.toFixed(0)}%). Aumentar o pagefile ou fechar programas dá folga.`, { fix: { type: 'nav', page: 'cleanup' } })
-    : F('mem.commit', 'mem', 'ok', 'Memória comprometida (commit)', `${gb(d.committed)} GB de ${gb(d.limit)} GB (${pct.toFixed(0)}%); ${gb(d.avail)} GB disponíveis agora.`));
+    : F('mem.commit', 'mem', 'ok', 'Memória disponível', `${gb(d.avail)} GB de RAM disponíveis agora. Memória comprometida (reservada pelos programas, não é o uso de RAM): ${gb(d.committed)} GB de ${gb(d.limit)} GB (${pct.toFixed(0)}%).`));
   const faults = Math.round(d.faults || 0);
   // muitas leituras com memoria sobrando costumam ser arquivos sendo carregados, nao falta de RAM
   const low = d.avail < 4 * 2 ** 30;

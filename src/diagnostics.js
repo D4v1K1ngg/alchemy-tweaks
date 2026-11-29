@@ -145,7 +145,7 @@ async function disk() {
   const trim = (String(d.trim).match(/=\s*(\d)/) || [])[1];
   if (trim === '1') f.push(F('disk.trim', 'disk', 'warn', 'TRIM desativado', 'O Windows não avisa o SSD sobre blocos livres; o desempenho de escrita cai com o tempo.', { fix: { type: 'tweak', id: '18' } }));
   else if (trim === '0') f.push(F('disk.trim', 'disk', 'ok', 'TRIM ativo', 'O SSD é informado sobre blocos livres.'));
-  if (d.autoPage === false) f.push(F('disk.pagefile', 'disk', 'info', 'Arquivo de paginação manual', 'O pagefile não é gerenciado pelo sistema; tamanhos fixos pequenos causam travamentos em jogos pesados.', { fix: { type: 'tweak', id: '114' } }));
+  if (d.autoPage === false) f.push(F('disk.pagefile', 'disk', 'info', 'Arquivo de paginação manual', 'O tamanho do arquivo de paginação foi definido à mão (o diagnóstico não avaliou se é pequeno). Se for pequeno, jogos pesados podem travar.', { fix: { type: 'tweak', id: '114' } }));
   return f;
 }
 

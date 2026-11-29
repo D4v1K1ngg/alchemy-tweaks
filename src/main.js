@@ -180,9 +180,12 @@ ipcMain.handle('run', async (_e, { ids, action, restorePoint }) => {
 });
 
 // ---- rede (somente leitura) ----
-ipcMain.handle('net:quick', () => netdiag.quick());
+const testStore = require('./tests-store');
+const testsFile = () => path.join(app.getPath('userData'), 'tests.json');
+const keep = (key, r) => (testStore.save(testsFile(), key, r), r);
+ipcMain.handle('net:quick', async () => keep('quick', await netdiag.quick()));
 ipcMain.handle('net:bloat', async () => {
-  try { return await netdiag.bufferbloat(ev => win?.webContents.send('net:event', ev)); }
+  try { return keep('net', await netdiag.bufferbloat(ev => win?.webContents.send('net:event', ev))); }
   catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('net:cancel', () => netdiag.cancel());
@@ -341,11 +344,11 @@ ipcMain.handle('hw:lhm-start', () => { lhmod.start(); return lhmod.installed(); 
 ipcMain.handle('hw:lhm-stop', () => { lhmod.stop(); });
 ipcMain.handle('hw:static', async () => { const [timer, battery] = await Promise.all([sensors.timer(), sensors.battery()]); return { timer, battery }; });
 ipcMain.handle('hw:stress', async (_e, { seconds }) => {
-  try { log('INFO', `Teste térmico da CPU iniciado (${seconds}s)`); const r = await sensors.cpuStress(Math.min(60, Math.max(10, seconds | 0)), ev => win?.webContents.send('hw:event', ev)); log('OK', r.cancelled ? 'Teste térmico cancelado' : `Teste térmico: ${r.verdict} (${r.text})`); return r; }
+  try { log('INFO', `Teste térmico da CPU iniciado (${seconds}s)`); const r = await sensors.cpuStress(Math.min(60, Math.max(10, seconds | 0)), ev => win?.webContents.send('hw:event', ev)); keep('stress', r); log('OK', r.cancelled ? 'Teste térmico cancelado' : `Teste térmico: ${r.verdict} (${r.text})`); return r; }
   catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('hw:latency', async (_e, { seconds }) => {
-  try { log('INFO', `Teste de latência iniciado (${seconds}s)`); const r = await sensors.latencyTest(Math.min(30, Math.max(5, seconds | 0)), ev => win?.webContents.send('hw:event', ev)); log('OK', r.cancelled ? 'Teste de latência cancelado' : `Latência: ${r.verdict} (${r.text})`); return r; }
+  try { log('INFO', `Teste de latência iniciado (${seconds}s)`); const r = await sensors.latencyTest(Math.min(30, Math.max(5, seconds | 0)), ev => win?.webContents.send('hw:event', ev)); keep('latency', r); log('OK', r.cancelled ? 'Teste de latência cancelado' : `Latência: ${r.verdict} (${r.text})`); return r; }
   catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('hw:cancel', () => sensors.stopCurrent());
@@ -371,20 +374,24 @@ ipcMain.handle('cs:install', (_e, key) => consultant().install(key));
 ipcMain.handle('cs:cancel', () => consultant().cancel());
 ipcMain.handle('cs:remove', (_e, key) => consultant().remove(key));
 const knowledge = require('./consultant-knowledge');
+const guide = require('./consultant-guide');
 const readFileJson = (name, fallback) => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), name), 'utf8')); } catch { return fallback; } };
 function appData() {
   let games = [];
-  try { games = gamesm.detectAll(process.env, readJson(myGamesFile(), [])).games.map(g => { const p = gamesm.profileFor(g); return { name: g.name, kindLabel: p.kind.label, tips: p.tips }; }); } catch (e) { log('WARN', `Consultor: jogos não lidos (${e.message})`); }
-  return { captures: readFileJson('captures.json', []), applied: readApplied(), history: readDiag(), games };
+  try { games = gamesm.detectAll(process.env, readJson(myGamesFile(), [])).games.map(g => { const p = gamesm.profileFor(g); return { name: g.name, kindLabel: p.kind.label, tips: p.tips, drive: /^[a-z]:/i.test(g.exePath || '') ? g.exePath.slice(0, 2).toUpperCase() : null }; }); } catch (e) { log('WARN', `Consultor: jogos não lidos (${e.message})`); }
+  return { captures: readFileJson('captures.json', []), applied: readApplied(), history: readDiag(), games, tests: testStore.read(testsFile()), bench: bench.read(benchFile()) };
 }
 ipcMain.handle('cs:ask', async (_e, a) => {
-  if (a.free) return consultant().ask(a.key, null, a.messages, { free: true });
   const r = lastReport(); if (!r) return { error: 'Faça o diagnóstico primeiro.' };
   const questions = (Array.isArray(a.messages) ? a.messages : []).filter(m => m?.role === 'user').map(m => String(m.content).slice(0, 500)).slice(-2);
+  const last = questions.at(-1) || '', direct = guide.direct(last);
+  if (direct) return { ...direct, direct: true };   // "onde fica" e "faça o teste": responde o código, na hora
   const rank = assistant().status().installed ? async (q, docs, n) => (await assistant().related(q, docs, n)).tags : null;
   const extra = await knowledge.select(questions, appData(), engine.tweaks, rank);
-  const res = await consultant().ask(a.key, r, a.messages, { extra });
-  return res.error ? res : { ...res, sources: extra.map(({ tag, title, go }) => ({ tag, title, go })) };
+  const facts = knowledge.relevantFacts(questions, consultCore.tagged(r), extra);
+  win?.webContents.send('cs:facts', facts);   // o quadro aparece antes de a IA comecar a escrever
+  const res = await consultant().ask(a.key, r, a.messages, { extra, facts });
+  return res.error ? res : { ...res, facts, actions: guide.actions(last), sources: extra.map(({ tag, title, go }) => ({ tag, title, go })) };
 });
 ipcMain.handle('cs:stop', () => consultant().stop());
 ipcMain.handle('cs:related', (_e, q) => { const r = lastReport(); return r ? assistant().related(q, consultCore.tagged(r)) : { error: 'Faça o diagnóstico primeiro.' }; });
@@ -488,6 +495,7 @@ ipcMain.handle('wh:verify', async (_e, { mode }) => {
   try {
     log('INFO', `Saúde do Windows: verificação ${mode === 'full' ? 'completa' : 'rápida'} iniciada (somente leitura)`);
     const r = await winh.verify(mode === 'full' ? 'full' : 'quick', ev => win?.webContents.send('wh:event', ev));
+    keep('win', r);
     log('OK', r.cancelled ? 'Verificação cancelada' : `Verificação concluída: ${r.results.map(x => `${x.id}=${x.status}`).join(', ')}`);
     return r;
   } catch (e) { return { error: e.message }; }

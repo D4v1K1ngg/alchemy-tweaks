@@ -55,7 +55,7 @@ contextBridge.exposeInMainWorld('api', {
     search: q => ipcRenderer.invoke('ai:search', q), terms: () => ipcRenderer.invoke('ai:terms'), onProgress: cb => ipcRenderer.on('ai:progress', (_e, p) => cb(p)) },
   cs: { get: () => ipcRenderer.invoke('cs:get'), install: k => ipcRenderer.invoke('cs:install', k), cancel: () => ipcRenderer.invoke('cs:cancel'), remove: k => ipcRenderer.invoke('cs:remove', k),
     ask: a => ipcRenderer.invoke('cs:ask', a), stop: () => ipcRenderer.invoke('cs:stop'), related: q => ipcRenderer.invoke('cs:related', q),
-    onProgress: cb => ipcRenderer.on('cs:progress', (_e, p) => cb(p)), onToken: cb => ipcRenderer.on('cs:token', (_e, t) => cb(t)) },
+    onProgress: cb => ipcRenderer.on('cs:progress', (_e, p) => cb(p)), onToken: cb => ipcRenderer.on('cs:token', (_e, t) => cb(t)), onFacts: cb => ipcRenderer.on('cs:facts', (_e, f) => cb(f)) },
   syncTitlebar: () => ipcRenderer.invoke('titlebar:sync'),
   games: { scan: () => ipcRenderer.invoke('games:scan'), gpu: a => ipcRenderer.invoke('games:gpu', a), add: () => ipcRenderer.invoke('games:add'), remove: id => ipcRenderer.invoke('games:remove', id) },
   overlay: { get: () => ipcRenderer.invoke('overlay:get'), set: p => ipcRenderer.invoke('overlay:set', p), toTray: () => ipcRenderer.invoke('overlay:to-tray'), onChange: cb => ipcRenderer.on('overlay:changed', (_e, s) => cb(s)) },

@@ -26,6 +26,8 @@ console.log('validacao e protecoes OK');
     { power, purge: async () => { purged++; }, saveSession: x => (session = x), loadSession: () => session, clearSession: () => (session = null) });
   const events = []; gm.on('start', e => events.push('start:' + e.game)); gm.on('end', e => events.push('end:' + e.reason)); gm.on('error', e => events.push('erro:' + e.message));
   try {
+    // o ambiente pode abrir processos com outra prioridade (o runner do GitHub usa "abaixo do normal")
+    for (const p of [game, bg, other]) os.setPriority(p.pid, P.PRIORITY_NORMAL);
     const p0 = { game: os.getPriority(game.pid), bg: os.getPriority(bg.pid), other: os.getPriority(other.pid) };
     assert.strictEqual(p0.game, P.PRIORITY_NORMAL); assert.strictEqual(p0.bg, P.PRIORITY_NORMAL);
 
@@ -51,7 +53,7 @@ console.log('validacao e protecoes OK');
     assert.strictEqual(gm.history.length, 1); assert.strictEqual(gm.history[0].reason, 'jogo fechado');
     console.log('restauracao OK');
     // 5) desligar no meio de uma sessao tambem restaura
-    const game2 = mk('TestFakeGame.exe'); await sleep(700); await gm.tick(); assert(gm.session);
+    const game2 = mk('TestFakeGame.exe'); await sleep(700); os.setPriority(game2.pid, P.PRIORITY_NORMAL); await gm.tick(); assert(gm.session);
     gm.setSettings({ ...gm.settings, enabled: false }); await gm.tick(); assert.strictEqual(gm.session, null); assert.strictEqual(os.getPriority(bg.pid), p0.bg);
     game2.kill();
     // 6) recuperacao apos queda do app

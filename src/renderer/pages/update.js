@@ -46,10 +46,7 @@ addEventListener('DOMContentLoaded', async () => {
   $('#btnUpdateSkip').onclick = async () => { $('#updateBanner').hidden = true; await window.api.up.ignore(U.info?.version); toast('Não aviso mais desta versão.'); };
   // primeira abertura de uma versão nova: mostra o que mudou
   const p = await window.api.up.pending();
-  if (p?.notes?.length) {   // só informa: um botão basta
-    const closed = confirmModal(`Novidades da versão ${p.version}`, notesHtml(p.notes), 'Entendi');
-    $('#mCancel').hidden = true; closed.then(() => ($('#mCancel').hidden = false));
-  }
+  if (p?.notes?.length) confirmModal(`Novidades da versão ${p.version}`, notesHtml(p.notes), 'Entendi', true);
 });
 
 Pages.update = {

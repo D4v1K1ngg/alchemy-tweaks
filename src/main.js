@@ -383,6 +383,7 @@ ipcMain.handle('cs:cancel', () => consultant().cancel());
 ipcMain.handle('cs:remove', (_e, key) => consultant().remove(key));
 const knowledge = require('./consultant-knowledge');
 const guide = require('./consultant-guide');
+const { numbersIn } = require('./renderer/md');
 const readFileJson = (name, fallback) => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), name), 'utf8')); } catch { return fallback; } };
 async function appData() {
   let games = [];
@@ -404,7 +405,9 @@ ipcMain.handle('cs:ask', async (_e, a) => {
   const facts = knowledge.relevantFacts(questions, consultCore.tagged(r), extra);
   win?.webContents.send('cs:facts', facts);   // o quadro aparece antes de a IA comecar a escrever
   const res = await consultant().ask(a.key, r, a.messages, { extra, facts });
-  return res.error ? res : { ...res, facts, actions: guide.actions(last), sources: extra.map(({ tag, title, go }) => ({ tag, title, go })) };
+  // os números que existem nos dados (e os que o dono escreveu): o que passar disso é marcado na tela
+  const numbers = numbersIn([consultCore.system(r, extra), ...facts.map(f => f.text), ...(a.messages || []).filter(m => m?.role === 'user').map(m => m.content)].join('\n'));
+  return res.error ? res : { ...res, numbers, facts, actions: guide.actions(last), sources: extra.map(({ tag, title, go }) => ({ tag, title, go })) };
 });
 ipcMain.handle('cs:stop', () => consultant().stop());
 ipcMain.handle('cs:related', (_e, q) => { const r = lastReport(); return r ? assistant().related(q, consultCore.tagged(r)) : { error: 'Faça o diagnóstico primeiro.' }; });

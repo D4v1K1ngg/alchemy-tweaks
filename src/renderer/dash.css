@@ -232,3 +232,7 @@
 .cu-ai p, .cu-why p { margin: 0 0 8px; } .cu-ai ol, .cu-ai ul, .cu-why ol, .cu-why ul { margin: 0 0 8px; padding-left: 20px; } .cu-ai li { margin: 0 0 5px; }
 .cu-why { margin: 4px 0 0 28px; padding: 10px 14px; border-left: 3px solid var(--gold); font-size: 12.5px; } .cu-tags .link { white-space: nowrap; }
 .up-banner { flex-wrap: wrap; } .up-banner[hidden] { display: none; } .up-note { margin-bottom: 12px; } .up-note ul, .modal-body .up-note ul { margin: 0; padding-left: 18px; line-height: 1.6; } .up-title { margin: 18px 0 10px; font-size: 17px; }
+/* conversa: o que não foi conferido fica marcado na própria frase */
+.cs-msg span.cs-gen { text-decoration: underline dotted var(--gold); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.cs-msg span.cs-bad { padding: 1px 3px; border-radius: 5px; background: #ef444424; text-decoration: underline wavy #ef4444; text-underline-offset: 4px; }
+.modal-actions .btn[hidden] { display: none; }

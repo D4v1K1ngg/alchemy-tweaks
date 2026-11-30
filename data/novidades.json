@@ -1,5 +1,16 @@
 [
   {
+    "versao": "5.13.0",
+    "data": "2026-11-30",
+    "titulo": "Uma IA que conversa e debate",
+    "itens": [
+      "**Conversa mais solta:** a IA opina, discorda, levanta hipóteses, responde com mais detalhes e devolve perguntas.",
+      "**O que não foi conferido fica marcado:** sublinhado laranja para opinião ou conhecimento geral; vermelho para número que não está nos dados do app.",
+      "**Aviso de conteúdo gerado por IA** ao abrir a tela IA: ela pode errar, inclusive com segurança. Confira antes de mudar algo no PC.",
+      "Capturas de programas diferentes deixaram de ser comparadas entre si, e o alerta de risco pega mais sugestões de desligar proteções."
+    ]
+  },
+  {
     "versao": "5.12.0",
     "data": "2026-11-30",
     "titulo": "Atualização pelo próprio app",

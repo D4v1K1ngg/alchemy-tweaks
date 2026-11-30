@@ -72,10 +72,11 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
   async function ask(key, report, messages, opts = {}) {
     const turns = core.history(messages);
     if (!turns.length || turns.at(-1).role !== 'user') return { error: 'Escreva a sua pergunta.' };
-    return complete(key, [{ role: 'system', content: core.system(report, opts.extra) }, ...core.remind(turns, opts.facts)], onToken);
+    // conversa com um pouco de variação; os relatórios continuam sem (temperatura 0)
+    return complete(key, [{ role: 'system', content: core.system(report, opts.extra) }, ...core.remind(turns, opts.facts)], onToken, 2000, 0.7);
   }
 
-  async function complete(key, messages, token, max = 1400) {
+  async function complete(key, messages, token, max = 1400, temperature = 0) {
     if (!MODELS[key] || !installed(key)) return { error: 'Instale o consultor primeiro.' };
     if (busy()) return { error: 'Há um jogo ou uma captura em andamento. A conversa fica pausada para não disputar a placa de vídeo.' };
     if (abort) return { error: 'Aguarde a resposta atual terminar.' };
@@ -84,7 +85,7 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
       const s = await start(key);
       mine = abort = new AbortController();
       const r = await fetch(`${s.url}/v1/chat/completions`, { method: 'POST', headers: s.headers, signal: AbortSignal.any([mine.signal, AbortSignal.timeout(300000)]),
-        body: JSON.stringify({ messages, temperature: 0, max_tokens: max, stream: true, chat_template_kwargs: { enable_thinking: false } }) });
+        body: JSON.stringify({ messages, temperature, top_p: 0.9, max_tokens: max, stream: true, chat_template_kwargs: { enable_thinking: false } }) });
       if (!r.ok) throw new Error((await r.text()).includes('exceed') ? 'A conversa ficou longa demais. Comece uma nova.' : 'O modelo não respondeu.');
       const dec = new TextDecoder(); let buf = '';
       for await (const chunk of r.body) {

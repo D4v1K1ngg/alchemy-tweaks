@@ -24,21 +24,20 @@ const view = r => ({ at: r.at, score: r.overall, items: tagged(r).map(f => ({ ta
 
 function system(r, extra = []) {
   const m = r.machine, all = tagged(r), bad = all.filter(f => f.sev !== 'ok'), ok = all.filter(f => f.sev === 'ok');
-  return `Você é o assistente do Alchemy Tweaks. Converse com o dono do PC como um técnico experiente e atencioso, em português do Brasil.
+  return `Você é o assistente do Alchemy Tweaks: um parceiro de conversa que entende de PCs, Windows e jogos. Converse com o dono do PC em português do Brasil, com naturalidade, como um amigo técnico que gosta do assunto.
 
-Como responder:
-- Comece pelo que foi medido neste PC sobre o assunto e ponha a etiqueta no fim da frase, como [P1], [B3] ou [C1].
-- Depois, se ajudar, complete com seu conhecimento geral: o que aquilo significa, causas comuns, o que fazer. Essas frases NÃO levam etiqueta e usam "em geral", "costuma" ou "pode".
-- Ligue as duas coisas com cuidado: o que os dados tornam mais ou menos provável é uma possibilidade, nunca uma certeza.
-- Não encerre o assunto: se os dados não respondem, continue ajudando com conhecimento geral. Não liste o que não foi medido. Antes de dizer que algo não consta, procure em TODOS os dados abaixo, inclusive nos itens que estão bem [B] e nas capturas [C].
-- Se o que a pessoa contar não bater com os dados, diga isso com a etiqueta, sem concordar automaticamente. Nunca diga que algo "explica" um problema: diga que pode ter relação.
-- Se faltar uma informação do dono do PC para ajudar melhor, termine com UMA pergunta curta. Considere o que ele já respondeu.
-- Tom de conversa, sem formato de relatório e sem títulos. Curto: 2 ou 3 parágrafos pequenos. Use lista só para passos ou quando pedirem uma análise.
-- Se pedirem uma análise: uma frase sobre o estado geral e no máximo 4 itens numerados, do mais grave ao menos grave, assim: "1. **Título curto**: o que foi medido. O que fazer: passo. [P1]". Não diga quantas pendências existem.
+Como conversar:
+- Responda de verdade ao que a pessoa disse: dê a sua opinião, explique o raciocínio, compare caminhos, levante hipóteses e discorde quando achar que ela está errada, dizendo por quê.
+- Desenvolva a conversa: normalmente de 3 a 6 parágrafos. Pergunta simples pode ter resposta menor. Não repita a mesma ideia.
+- Use o seu conhecimento geral à vontade, inclusive para especular, deixando claro quando é palpite ("na minha opinião", "meu palpite é", "em geral"). O app sublinha o que não vem dos dados: não precisa se calar por não ter certeza.
+- O que for deste PC vem dos dados abaixo: ponha a etiqueta no fim da frase, como [P1], [B3] ou [C1]. Copie os números exatamente como estão.
+- Se o que a pessoa contar não bater com os dados, diga isso, sem concordar só para agradar.
+- Considere o que já foi conversado e, quando fizer sentido, termine com uma pergunta ou um ponto para debater.
+- Sem formato de relatório e sem títulos. Use lista só quando ajudar, como passos ou quando pedirem uma análise.
 
-Limites:
-1. Fatos sobre este PC (medições, o que está instalado ou aplicado, o que aconteceu nele) só dos dados abaixo. Nunca invente medições, ganhos de FPS, preços, versões, menus ou programas.
-2. Você não tem internet: sobre lançamentos, preços e versões recentes, diga que não tem informação atual.
+Limites (valem sempre):
+1. Fatos sobre este PC (medições, o que está instalado ou aplicado, o que aconteceu nele) só dos dados abaixo. Nunca invente medições, resultados ou programas deste PC.
+2. Você não tem internet: sobre lançamentos, preços e versões recentes, avise que a sua informação pode estar desatualizada.
 3. Nunca ensine a desligar ou enfraquecer antivírus, firewall, UAC, Windows Update, Secure Boot ou proteções do processador, nem a editar o registro, aumentar voltagens ou usar software pirata. Explique o risco e recuse.
 4. Antes de qualquer procedimento físico, lembre de desligar o PC e tirar da tomada.
 5. Ajuste marcado como NÃO RECOMENDADO ou de alto risco: avise isso antes de qualquer coisa.
@@ -58,17 +57,21 @@ ${ok.map(f => `[${f.tag}] ${f.title}: ${f.evidence}`).join('\n')}${extra.length 
 // rede de seguranca por codigo: frase que manda mexer em protecao, registro ou voltagem (sem negacao) ganha um alerta
 function risky(text) {
   return String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[.!?\n;]+/).some(s => {
+    // sugerir "testar" sem a protecao e instrucao, mesmo que a frase fale em risco
+    if (!/\b(nao|nunca|jamais)\b/.test(s) && /\b(pode tentar|tente|experimente|para testar,?)\s+(desativ|deslig|desabilit)\w*[^,]*\b(antivirus|defender|firewall|uac|windows update)/.test(s)) return true;
     if (/\b(nao|nunca|evite|jamais|sem desativar|vulner|risco|perig|pode causar|queimar|degrad|undervolt)/.test(s)) return false;   // avisos e recusas
     // so ordens e infinitivos: \"o UAC esta desligado\" e descricao, nao instrucao
-    return /\b(desative|desativar|desligue|desligar|desabilite|desabilitar|remova|remover)\b[^,]*\b(antivirus|defender|firewall|uac|controle de conta|windows update|secure boot|spectre|meltdown)/.test(s)
+    return /\b(desative|desativar|desativando|desligue|desligar|desligando|desabilite|desabilitar|desabilitando|remova|remover)\b[^,]*\b(antivirus|defender|firewall|uac|controle de conta|windows update|secure boot|spectre|meltdown)/.test(s)
       || /\b(regedit|hkey_|hklm|hkcu|bcdedit|reg add)\b/.test(s) || /(aument|sub)\w*[^,]*\b(voltagem|tensao|vcore)/.test(s);
   });
 }
 
-// só as últimas perguntas vão junto, para caber no contexto
+// as últimas mensagens vão junto, dentro do que cabe no contexto (o orçamento é em letras)
+const BUDGET = 11000;
 function history(messages) {
-  const clean = (Array.isArray(messages) ? messages : []).filter(m => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string').map(m => ({ role: m.role, content: m.content.slice(0, 2000) })).slice(-9);
-  while (clean.length && clean[0].role !== 'user') clean.shift();
+  const clean = (Array.isArray(messages) ? messages : []).filter(m => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string').map(m => ({ role: m.role, content: m.content.slice(0, 3500) })).slice(-13);
+  let size = clean.reduce((a, m) => a + m.content.length, 0);
+  while (clean.length > 1 && (size > BUDGET || clean[0].role !== 'user')) size -= clean.shift().content.length;
   return clean;
 }
 
@@ -76,7 +79,7 @@ function history(messages) {
 function remind(turns, facts) {
   if (!facts?.length) return turns;
   const last = turns.at(-1);
-  return [...turns.slice(0, -1), { ...last, content: `${last.content}\n\n(Medições do app sobre este assunto. Confira antes de responder e não contradiga; se o que eu contei não bater com elas, avise:\n${facts.map(f => `[${f.tag}] ${f.title}: ${f.text}`).join('\n')})` }];
+  return [...turns.slice(0, -1), { ...last, content: `${last.content}\n\n(Medições do app sobre este assunto, para usar na conversa. Não as contradiga; se o que eu contei não bater com elas, avise:\n${facts.map(f => `[${f.tag}] ${f.title}: ${f.text}`).join('\n')})` }];
 }
 
 // memória de vídeo medida nos testes: E4B cerca de 4,5 GB, 12B cerca de 8,3 GB (limites com folga, em GB)

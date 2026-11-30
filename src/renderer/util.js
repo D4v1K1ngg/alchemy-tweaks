@@ -39,9 +39,10 @@ function toast(msg) {
   clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 3200);
 }
 
-function confirmModal(title, bodyHtml, okLabel = 'Continuar') {
+// single: aviso que só se confirma (sem o botão Cancelar)
+function confirmModal(title, bodyHtml, okLabel = 'Continuar', single = false) {
   return new Promise(res => {
-    $('#mTitle').textContent = title; $('#mBody').innerHTML = bodyHtml; $('#mOk').textContent = okLabel;
+    $('#mTitle').textContent = title; $('#mBody').innerHTML = bodyHtml; $('#mOk').textContent = okLabel; $('#mCancel').hidden = single;
     $('#modal').hidden = false;
     const done = v => { $('#modal').hidden = true; $('#mOk').onclick = $('#mCancel').onclick = null; res(v); };
     $('#mOk').onclick = () => done(true); $('#mCancel').onclick = () => done(false);

@@ -12,7 +12,7 @@ const change = (label, before, now, unit = '') => (before == null || now == null
 function compare(now, before) {
   const temp = c => c.sensorSummary?.temp?.max, st = c => c.eventCount ?? c.stutters;
   const parts = [change('FPS médio', before.fpsAvg, now.fpsAvg), change('1% low', before.fps1Low, now.fps1Low), change('o número de travadinhas', st(before), st(now)), change('a temperatura máxima da placa', temp(before), temp(now), ' °C')].filter(Boolean);
-  return `Comparação já calculada, da captura anterior (${date(before.at)}) para a mais recente (${date(now.at)}): ${parts.join('; ')}.${before.process !== now.process ? ' Atenção: são programas diferentes.' : ''}`;
+  return `Comparação já calculada, da captura anterior (${date(before.at)}) para a mais recente (${date(now.at)}): ${parts.join('; ')}.`;
 }
 
 // como uma captura é citada numa pergunta (o botão "Analisar com IA" escreve exatamente isto)
@@ -28,13 +28,14 @@ function cause({ ft, cpuBusy: c, gpuBusy: g }) {
 function captureDocs(captures = [], question = '') {
   const asked = captures.find(c => question.includes(captureRef(c)));
   const last = asked ? [asked] : [...captures].reverse().slice(0, 3);
+  const earlier = last[0] && !asked ? [...captures].reverse().slice(1).find(c => c.process === last[0].process) : null;
   return last.map((c, i) => {
     const s = c.eventCount ?? c.stutters;
     const parts = [`programa ${c.process}`, `${date(c.at)}`, c.seconds != null && `${c.seconds} s`, `FPS médio ${c.fpsAvg} FPS`, c.fps1Low != null && `1% low ${c.fps1Low} FPS`, c.fps01Low != null && `0,1% low ${c.fps01Low} FPS`, s != null && `${s} travadinhas`,
       BOUND[c.bound] && `análise: ${BOUND[c.bound]}`, c.sensorSummary?.temp && `temperatura máxima da placa durante esta captura ${c.sensorSummary.temp.max} °C`, c.sensorSummary?.limited && `placa limitada em ${c.sensorSummary.limited.pct}% do tempo (${c.sensorSummary.limited.main})`, c.ftP99 != null && `99% dos quadros levaram até ${c.ftP99} ms`, c.cpuBusy != null && c.gpuBusy != null && `por quadro, CPU ocupada ${c.cpuBusy} ms e GPU ocupada ${c.gpuBusy} ms`, c.note && `observação do usuário: ${c.note}`];
     const worst = i === 0 ? [...(c.events || [])].sort((a, b) => b.ft - a.ft).slice(0, 3).map(e => `aos ${e.t} s um quadro levou ${e.ft} ms${cause(e)}`) : [];
     if (worst.length) parts.push(`piores travadinhas: ${worst.join(', ')}`);
-    return { tag: `C${i + 1}`, title: `Captura ${c.name || c.process}`, text: `${asked ? 'Captura PEDIDA pelo dono (fale só desta)' : i === 0 ? 'Captura MAIS RECENTE (use esta, salvo se pedirem comparação)' : 'Captura ANTIGA'}: ${parts.filter(Boolean).join('; ')}.${c.advice?.length ? ` Conclusão do analisador: ${c.advice.join(' ')}` : ''}${i === 0 && last[1] ? ` ${compare(c, last[1])}` : ''}`, go: ['game'] };
+    return { tag: `C${i + 1}`, title: `Captura ${c.name || c.process}`, text: `${asked ? 'Captura PEDIDA pelo dono (fale só desta)' : i === 0 ? 'Captura MAIS RECENTE (use esta, salvo se pedirem comparação)' : 'Captura ANTIGA'}: ${parts.filter(Boolean).join('; ')}.${c.advice?.length ? ` Conclusão do analisador: ${c.advice.join(' ')}` : ''}${i === 0 && earlier ? ` ${compare(c, earlier)}` : ''}`, go: ['game'] };
   });
 }
 

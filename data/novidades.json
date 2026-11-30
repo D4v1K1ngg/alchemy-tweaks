@@ -1,0 +1,22 @@
+[
+  {
+    "versao": "5.12.0",
+    "data": "2026-11-30",
+    "titulo": "Atualização pelo próprio app",
+    "itens": [
+      "**Atualizações:** em Ajuda → Atualizações, o app mostra a versão publicada, as novidades e atualiza com um clique, conferindo o arquivo baixado antes de instalar.",
+      "**Aviso ao abrir:** quando sair uma versão nova, uma faixa avisa. Dá para ignorar aquela versão ou desligar a procura automática. Nada é baixado sem o seu clique."
+    ]
+  },
+  {
+    "versao": "5.11.0",
+    "data": "2026-11-30",
+    "titulo": "Check-up completo e nova aparência",
+    "itens": [
+      "**Check-up completo:** analisa o PC inteiro, mostra o plano, corrige o que você marcar, compara antes e depois e permite desfazer o que tem volta.",
+      "**IA no check-up:** relatório em linguagem simples, \"Por que isso?\" em cada item e conversa sobre o resultado.",
+      "**Aparência nova:** Início em painel, menu lateral redesenhado e o mesmo visual em todas as telas.",
+      "A Documentação, que abria vazia, voltou a funcionar."
+    ]
+  }
+]

@@ -1,0 +1,54 @@
+name: lancamento
+
+# Uma versão nova do Alchemy Tweaks: suba a versão no package.json, escreva a entrada em data/novidades.json,
+# faça o commit e
+#   git tag v5.12.0 && git push origin v5.12.0
+# Este workflow roda os testes, gera o instalador e o portátil e publica a Release
+# (o .exe e o latest.yml que o atualizador do app confere).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Confere a versão e as novidades
+        shell: bash
+        run: |
+          versao="${GITHUB_REF_NAME#v}"
+          [ "$(node -p "require('./package.json').version")" = "$versao" ] || { echo "a tag $GITHUB_REF_NAME não bate com o package.json"; exit 1; }
+          node -e "process.exit(require('./data/novidades.json').some(n => n.versao === '$versao') ? 0 : 1)" || { echo "falta a versão $versao em data/novidades.json"; exit 1; }
+      - run: npm ci
+      # componentes que vão dentro do app (fora do git): releases oficiais, com os scripts do projeto
+      - run: npm run get-presentmon -- --yes
+      - run: npm run get-sensors -- --yes
+      - run: npm test
+      # criada antes: o electron-builder envia em paralelo e, sem a Release, cada envio cria a sua
+      - name: Cria a Release
+        shell: bash
+        run: gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes ""
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # sem o .exe e o latest.yml na Release, o atualizador não acha a versão: falha aqui, não em silêncio
+      - name: Confere os arquivos da Release
+        shell: bash
+        run: |
+          versao="${GITHUB_REF_NAME#v}"
+          arquivos=$(gh release view "$GITHUB_REF_NAME" --json assets -q '.assets[].name')
+          echo "$arquivos"
+          for f in "AlchemyTweaks-Setup-$versao.exe" "AlchemyTweaks-Setup-$versao.exe.blockmap" "AlchemyTweaks-Portatil-$versao.exe" latest.yml; do
+            echo "$arquivos" | grep -qx "$f" || { echo "faltou $f na Release"; exit 1; }
+          done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

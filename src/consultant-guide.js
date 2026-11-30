@@ -24,9 +24,10 @@ const SCREENS = [
   ['apps', 'Manutenção', 'Apps', /atualizar (os )?(apps|programas|aplicativos)|winget|atualizacao de apps/, '"Buscar atualizações" e "Atualizar selecionados" (usa o winget).'],
   ['setup', 'Manutenção', 'Configurar PC', /formatar|formatacao|configurar (o )?pc|backup|depois de formatar/, '"Antes de formatar": criar o perfil e o checklist de backup. "Depois de formatar": abrir o perfil e aplicar o plano, com links oficiais de drivers.'],
   ['docs', 'Ajuda', 'Documentação', /documenta|comandos? (que|do)|o que (ele )?executa/, 'cada ajuste com risco, benefício, evidência e os comandos exatos de aplicar e reverter.'],
+  ['update', 'Ajuda', 'Atualizações', /atualiza\w* (o |do )?(app|alchemy|programa)\b|versao nova|nova versao|novidades/, 'versão instalada e publicada, "Procurar atualização", "Atualizar agora" (versão instalada pelo Setup), as novidades de cada versão e a opção de procurar ao abrir.'],
 ];
 const where = ([, menu, tab]) => (tab ? `menu ${menu}, aba ${tab}` : `menu ${menu}`);
-const MAP = 'Menu lateral: Início; IA; Diagnóstico (Check-up, Diagnóstico); Tweaks; Jogos (Biblioteca, Modo Jogo, Overlay); Desempenho (Analisador de jogo, Laboratório A/B, Benchmark, Hardware); Rede e USB (Rede, USB, Avançado); Manutenção (Limpeza, Saúde do Windows, Apps, Configurar PC); Ajuda (Documentação).';
+const MAP = 'Menu lateral: Início; IA; Diagnóstico (Check-up, Diagnóstico); Tweaks; Jogos (Biblioteca, Modo Jogo, Overlay); Desempenho (Analisador de jogo, Laboratório A/B, Benchmark, Hardware); Rede e USB (Rede, USB, Avançado); Manutenção (Limpeza, Saúde do Windows, Apps, Configurar PC); Ajuda (Documentação, Atualizações).';
 const USAGE = /\bonde\b|como (eu )?(uso|usar|faco|faz|abro|abrir|acho|ativo|ligo)|\babas?\b|\btelas?\b|\bmenu\b|\bopc(ao|oes)\b|alchemy|\bapp\b|programa/;
 const CATEGORIES = ['Desempenho', 'Rede', 'Privacidade', 'Aparência', 'Serviços', 'Limpeza'];
 

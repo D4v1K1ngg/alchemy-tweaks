@@ -685,6 +685,57 @@ ipcMain.handle('cu:run', (_e, { keys, restorePoint }) => (consultantInstance?.un
 ipcMain.handle('cu:undo', () => exclusive(async () => ({ ...(await checkup().undo(cuEmit)), applied: readApplied() })));
 ipcMain.handle('cu:cancel', () => checkup().cancel());
 
+// ---- atualizar o proprio app: confere e avisa; baixar e instalar so no clique (src/updater.js) ----
+const updater = require('./updater');
+const upFile = () => path.join(app.getPath('userData'), 'update.json');
+const upRead = () => { try { return JSON.parse(fs.readFileSync(upFile(), 'utf8')); } catch { return {}; } };
+const upSave = patch => { try { fs.writeFileSync(upFile(), JSON.stringify({ ...upRead(), ...patch })); } catch (e) { log('WARN', `Atualizacao: ${e.message}`); } };
+const allNotes = () => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'novidades.json'), 'utf8')); } catch { return []; } };
+const isPortable = () => !!process.env.PORTABLE_EXECUTABLE_FILE;
+let updating = false, pendingNotes;
+const upCheck = async () => { try { return await updater.check({ current: app.getVersion() }); } catch (e) { return { error: e.message, current: app.getVersion() }; } };
+ipcMain.handle('up:state', () => ({ version: app.getVersion(), source: !app.isPackaged, portable: isPortable(), auto: upRead().auto !== false, notes: updater.notesBetween(allNotes(), '0', app.getVersion()) }));
+ipcMain.handle('up:check', () => upCheck());
+ipcMain.handle('up:auto', (_e, on) => { upSave({ auto: !!on }); return !!on; });
+ipcMain.handle('up:ignore', (_e, version) => upSave({ ignored: String(version || '') }));
+ipcMain.handle('up:notes', async (_e, version) => { try { return { notes: updater.notesBetween(await updater.remoteNotes(version), app.getVersion(), version) }; } catch (e) { return { error: e.message }; } });
+ipcMain.handle('up:page', async () => { const i = await upCheck(); await shell.openExternal(i.page || updater.BASE); });
+ipcMain.handle('up:install', async () => {
+  if (!app.isPackaged) return { error: 'O app está rodando do código-fonte: atualize com "git pull" na pasta do projeto.' };
+  if (isPortable()) return { error: 'A versão portátil não se atualiza sozinha: baixe o novo arquivo na página da versão.' };
+  const working = () => busy || checkupInstance?.busy || recorder?.busy;
+  if (updating || working()) return { error: 'Há uma operação em andamento. Espere terminar para atualizar.' };
+  updating = true;
+  try {
+    const info = await updater.check({ current: app.getVersion() });
+    if (!info.available) return { error: 'Você já está na versão mais nova.' };
+    const exe = await updater.download(info, { emit: p => win?.webContents.send('up:progress', p) });
+    if (working()) return { error: 'Uma operação começou durante o download. Tente de novo quando terminar.' };
+    log('OK', `Atualizacao ${info.version} conferida: abrindo o instalador`);
+    // o instalador troca os arquivos com o app fechado
+    spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
+    setTimeout(() => { app.isQuitting = true; app.quit(); }, 800);
+    return { ok: true };
+  } catch (e) { log('WARN', `Atualizacao: ${e.message}`); return { error: e.message }; } finally { updating = false; }
+});
+// na primeira abertura de uma versao nova a tela mostra o que mudou (instalacao nova nao)
+function newVersionNotes() {
+  const seen = upRead().seen, now = app.getVersion();
+  if (seen === now) return null;
+  const used = fs.existsSync(diagFile()) || fs.existsSync(path.join(app.getPath('userData'), 'applied.json'));
+  upSave({ seen: now });
+  return seen || used ? { version: now, notes: updater.notesBetween(allNotes(), seen || null, now) } : null;
+}
+ipcMain.handle('up:pending', () => { const p = pendingNotes === undefined ? newVersionNotes() : null; pendingNotes = null; return p; });
+app.whenReady().then(() => {
+  if (!app.isPackaged) return;
+  setTimeout(async () => {
+    if (upRead().auto === false) return;
+    const info = await upCheck();   // sem internet: tenta de novo na proxima abertura
+    if (info.available && info.version !== upRead().ignored) win?.webContents.send('up:available', info);
+  }, 15000);
+});
+
 // ---- Meus jogos (perfis por jogo) ----
 const gamesm = require('./games');
 const myGamesFile = () => path.join(app.getPath('userData'), 'my-games.json');

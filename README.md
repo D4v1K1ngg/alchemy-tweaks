@@ -1,5 +1,9 @@
 # Alchemy Tweaks (Electron)
 
+**Baixar:** [versão mais nova](https://github.com/D4v1K1ngg/alchemy-tweaks/releases/latest). O `Setup` se atualiza pelo próprio app (Ajuda → Atualizações); o `Portatil` não. Os executáveis não são assinados, então o Windows pode avisar antes de abrir.
+
+**Publicar uma versão:** suba a versão no `package.json`, escreva a entrada em `data/novidades.json`, faça o commit e envie a tag `vX.Y.Z`.
+
 Otimizador e diagnóstico geral de Windows para PCs gamer (analisa o PC, mostra achados com evidência e a correção de cada um): 139 tweaks com risco explícito e reversão por snapshot, diagnóstico de rede,
 scan de USB, atualização de apps via winget, ajustes avançados por jogo (prioridade, CFG, MTU, firewall, QoS),
 benchmark antes/depois, limpeza de memória/inicialização/apps, verificações de saúde, documentação dos comandos

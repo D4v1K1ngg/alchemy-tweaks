@@ -3,7 +3,7 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Estado compartilhado entre as paginas
-const S = { tweaks: [], profiles: {}, applied: {}, admin: true, sys: null, live: null, logs: [] };
+const S = { tweaks: [], profiles: {}, applied: {}, admin: true, sys: null, live: null, logs: [], hist: [], user: '', host: '' };
 const Pages = {};           // nome -> { title, icon, render(root, params), destroy?() }
 let go = () => {};          // definido pelo app.js
 

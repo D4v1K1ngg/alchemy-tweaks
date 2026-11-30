@@ -148,6 +148,7 @@ Pages.consult = {
   title: 'IA', icon: 'spark', state: C,
   render(r, params = {}) {
     root = r;
+    if (params.view) C.view = params.view;
     if (params.ask && C.busy) toast('A IA ainda está respondendo.');
     r.innerHTML = '<div class="cs-wrap" id="cs-body"><div class="muted-note">Lendo o diagnóstico…</div></div>';
     r.addEventListener('submit', e => { e.preventDefault(); send($('#cs-q', r).value); });

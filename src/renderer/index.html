@@ -6,21 +6,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alchemy Tweaks</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="dash.css">
 <script src="theme.js"></script>
 </head>
 <body>
 <div class="shell">
   <nav class="rail">
-    <div class="rail-brand"><div class="mark"></div><div><b>Alchemy</b><span>Tweaks</span></div></div>
-    <div id="nav" class="rail-nav"></div>
+    <div class="rail-user"><span class="rail-avatar" id="railAvatar"></span><span class="rail-who"><b id="railName">Alchemy Tweaks</b><small id="adminChip"></small></span><button id="railBell" class="rail-round" title="Pendências do diagnóstico" aria-label="Pendências do diagnóstico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4"/></svg><i id="railDot" hidden></i></button></div>
+    <div class="rail-box">
+      <label class="rail-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.500 16.500 21 21"/></svg><input id="railSearch" placeholder="Buscar ajuste" aria-label="Buscar ajuste" autocomplete="off"></label>
+      <div id="nav" class="rail-nav"></div>
+    </div>
+    <div class="rail-score" id="railScore"></div>
     <div class="rail-foot">
-      <div id="adminChip" class="chip"></div>
-      <button id="btnTheme" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></svg><span id="themeLabel">Tema claro</span></button>
-      <button id="btnLogs" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Logs</span></button>
+      <button id="btnLogs" class="rail-out" title="Logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Logs</span></button>
     </div>
   </nav>
   <div class="stage">
-    <div class="dragbar"></div>
+    <div class="dragbar"><div class="top-tools">
+      <button id="btnTheme" class="top-theme" title="Trocar o tema" aria-label="Trocar o tema"><i>☾</i></button>
+      <span><button id="btnExport" title="Exportar o relatório do diagnóstico" aria-label="Exportar o relatório">↓</button><button id="btnHardware" title="Hardware" aria-label="Hardware">▦</button></span>
+    </div></div>
     <div id="adminBanner" class="banner" hidden>
       <span>Sem privilégios de administrador — você pode explorar, mas não aplicar alterações.</span>
       <button id="btnAdmin" class="btn small">Reiniciar como administrador</button>
@@ -44,8 +50,10 @@
 <script src="util.js"></script>
 <script src="progress.js"></script>
 <script src="assistant.js"></script>
+<script src="dash-charts.js"></script>
 <script src="pages/home.js"></script>
 <script src="pages/diag.js"></script>
+<script src="pages/checkup.js"></script>
 <script src="pages/hardware.js"></script>
 <script src="pages/consult.js"></script>
 <script src="pages/gamemode.js"></script>

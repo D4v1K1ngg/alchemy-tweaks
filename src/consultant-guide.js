@@ -4,7 +4,8 @@ const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ
 
 // [página, menu, aba, palavras da pergunta, o que há na tela]
 const SCREENS = [
-  ['home', 'Início', '', /\binicio\b|tela inicial|perfis? rapidos?|qual e o seu problema/, 'botões "Analisar PC", "Otimizar agora" e "Explorar tweaks", verificações rápidas, perfis rápidos e a busca "Qual é o seu problema?" (assistente opcional).'],
+  ['home', 'Início', '', /\binicio\b|tela inicial|perfis? rapidos?|qual e o seu problema/, 'painel com cartões do PC (processador, placa de vídeo, memória, disco, rede), opções rápidas, uso ao vivo, perfis, ajustes aplicados, nota, atividade, botões "Analisar PC", "Otimizar agora" e "Explorar tweaks" e a busca "Qual é o seu problema?" (assistente opcional).'],
+  ['checkup', 'Diagnóstico', 'Check-up', /check[- ]?up|varredura|um clique|analise (completa|geral|total)|corrigir tudo|desfazer o check/, 'análise "Rápida" ou "Profunda" do PC inteiro, um plano com o que corrigir (o que é seguro vem marcado), "Corrigir" com ponto de restauração, comparação de antes e depois e "Desfazer" o que tiver volta.'],
   ['diag', 'Diagnóstico', 'Diagnóstico', /diagnostic|analisar (o )?pc|nota do pc|exportar relatorio/, 'botão "Analisar PC" (cerca de 30 s, não altera nada), nota geral, pontos de atenção com a correção, ajustes recomendados e "Exportar relatório".'],
   ['consult', 'IA', '', /consultor|esta conversa|este chat|\bia\b|assistente/, 'conversa com a IA sobre este PC e a visão "Pendências" com cada item do diagnóstico.'],
   ['tweaks', 'Tweaks', '', /tweak|\bajustes?\b|\baplicar\b|revert|desfa|perfil|restauracao|categoria/, 'escolha um perfil ou categoria, use a busca (Ctrl+K) ou o filtro por estado, risco e evidência, ligue os ajustes e clique em "Aplicar". "Reverter" desfaz os selecionados, mas nem todos têm como desfazer (limpezas, por exemplo) e alguns voltam ao padrão do app, não ao valor anterior: confira no cartão do ajuste. Mantenha marcado "Criar ponto de restauração".'],
@@ -25,7 +26,7 @@ const SCREENS = [
   ['docs', 'Ajuda', 'Documentação', /documenta|comandos? (que|do)|o que (ele )?executa/, 'cada ajuste com risco, benefício, evidência e os comandos exatos de aplicar e reverter.'],
 ];
 const where = ([, menu, tab]) => (tab ? `menu ${menu}, aba ${tab}` : `menu ${menu}`);
-const MAP = 'Menu lateral: Início; IA; Diagnóstico; Tweaks; Jogos (Biblioteca, Modo Jogo, Overlay); Desempenho (Analisador de jogo, Laboratório A/B, Benchmark, Hardware); Rede e USB (Rede, USB, Avançado); Manutenção (Limpeza, Saúde do Windows, Apps, Configurar PC); Ajuda (Documentação).';
+const MAP = 'Menu lateral: Início; IA; Diagnóstico (Check-up, Diagnóstico); Tweaks; Jogos (Biblioteca, Modo Jogo, Overlay); Desempenho (Analisador de jogo, Laboratório A/B, Benchmark, Hardware); Rede e USB (Rede, USB, Avançado); Manutenção (Limpeza, Saúde do Windows, Apps, Configurar PC); Ajuda (Documentação).';
 const USAGE = /\bonde\b|como (eu )?(uso|usar|faco|faz|abro|abrir|acho|ativo|ligo)|\babas?\b|\btelas?\b|\bmenu\b|\bopc(ao|oes)\b|alchemy|\bapp\b|programa/;
 const CATEGORIES = ['Desempenho', 'Rede', 'Privacidade', 'Aparência', 'Serviços', 'Limpeza'];
 

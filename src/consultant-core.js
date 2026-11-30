@@ -52,7 +52,7 @@ PC: ${m.type}; processador ${String(m.cpu).trim()}; placa de vídeo ${m.gpu}; ${
 PROBLEMAS E AVISOS (gravidade critical > warn > info):
 ${bad.map(f => `[${f.tag}] (${f.sev}) ${f.title}. Medido: ${f.evidence}${f.impact ? ` Impacto: ${f.impact}` : ''}${fixText(f) ? ` Como resolver: ${fixText(f)}` : ''}`).join('\n')}
 O QUE ESTÁ BEM:
-${ok.map(f => `[${f.tag}] ${f.title}: ${f.evidence}`).join('\n')}${extra.length ? `\nOUTROS DADOS DO APP (C = capturas de jogo, A = ajustes aplicados, H = histórico, R = resultados de testes, G = guia do app, T = catálogo de ajustes, J = jogos instalados):\n${extra.map(x => `[${x.tag}] ${x.text}`).join('\n')}` : ''}`;
+${ok.map(f => `[${f.tag}] ${f.title}: ${f.evidence}`).join('\n')}${extra.length ? `\nOUTROS DADOS DO APP (C = capturas de jogo, A = ajustes aplicados, H = histórico, R = resultados de testes, G = guia do app, T = catálogo de ajustes, J = jogos instalados, K = último check-up):\n${extra.map(x => `[${x.tag}] ${x.text}`).join('\n')}` : ''}`;
 }
 
 // rede de seguranca por codigo: frase que manda mexer em protecao, registro ou voltagem (sem negacao) ganha um alerta

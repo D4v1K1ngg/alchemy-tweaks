@@ -4,7 +4,7 @@ function mdLite(text, tags = new Set(), mark = false) {
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const inline = s => esc(s)
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-    .replace(/\[((?:[PBCTJAHRG]\d+)(?:\s*[,;]\s*[PBCTJAHRG]\d+)*)\]/g, (all, list) => {
+    .replace(/\[((?:[PBCTJAHRGK]\d+)(?:\s*[,;]\s*[PBCTJAHRGK]\d+)*)\]/g, (all, list) => {
       const ids = list.split(/\s*[,;]\s*/);
       return ids.every(i => tags.has(i)) ? ids.map(i => `<button class="cs-cite" data-cite="${i}" title="Ver esta medição">${i}</button>`).join('') : all;
     });

@@ -111,11 +111,13 @@ async function select(questions, data, tweaks, rank) {
     const found = (rank && await rank(question, docs, 4)) || keywordRank(question, docs, 4);
     found.forEach(t => tags.size < 7 && tags.add(t));
   }
-  return [...fixedDocs(data, byId, questions.at(-1) || ''), ...testDocs(questions, data), ...guide.docs(questions, tweaks), ...docs.filter(d => tags.has(d.tag))].map(({ tag, title, text, go }) => ({ tag, title, text, go }));
+  const check = /check[- ]?up/.test(norm(q)) ? [{ tag: 'K1', title: 'Check-up', go: ['checkup'], text: data.checkup || 'Nenhum check-up registrado ainda.' }] : [];
+  return [...check, ...fixedDocs(data, byId, questions.at(-1) || ''), ...testDocs(questions, data), ...guide.docs(questions, tweaks), ...docs.filter(d => tags.has(d.tag))].map(({ tag, title, text, go }) => ({ tag, title, text, go }));
 }
 
 // quadro "o que foi medido sobre isso": escolhido por palavras, sem IA. [palavras da pergunta, ids de achados, trechos do app]
 const TOPICS = [
+  [/check[- ]?up/, [], ['K1']],
   [/desligou|desligando|reinici(ou|ando)|tela azul|apagou|travou o (pc|computador)/, ['stab.crash', 'stab.unexpected', 'stab.whea', 'stab.gpu', 'hw.cpu.temp']],
   [/esquent|aquec|quente|temperatura|termic|estresse/, ['hw.cpu.temp', 'hw.gpu.temp', 'hw.gpu.throttle', 'hw.fans'], ['R4', 'C1']],
   [/ventoinha|cooler|\bfans?\b|poeira/, ['hw.fans', 'hw.cpu.temp', 'hw.gpu.temp']],

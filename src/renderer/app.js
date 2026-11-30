@@ -1,7 +1,7 @@
 // Shell: navegacao, logs, banner de admin e metricas ao vivo.
 let current = null;
 const SECTIONS = [
-  ['Início', 'home', ['home']], ['IA', 'spark', ['consult']], ['Diagnóstico', 'diag', ['diag']], ['Tweaks', 'tweaks', ['tweaks']],
+  ['Início', 'home', ['home']], ['IA', 'spark', ['consult']], ['Diagnóstico', 'diag', ['checkup', 'diag']], ['Tweaks', 'tweaks', ['tweaks']],
   ['Jogos', 'joy', ['games', 'gamemode', 'overlay']], ['Desempenho', 'fps', ['game', 'lab', 'bench', 'hardware']],
   ['Rede e USB', 'net', ['network', 'usb', 'advanced']], ['Manutenção', 'clean', ['cleanup', 'winhealth', 'apps', 'setup']], ['Ajuda', 'docs', ['docs']],
 ];
@@ -15,8 +15,27 @@ function drawTabs(name) {
 }
 const drawSoon = () => go('network');
 
+// o mesmo fundo pontilhado dos cartões do Início, usado pelo CSS nas outras telas
+function drawArt() {
+  const color = Theme.current() === 'light' ? '#000' : '#fff';
+  const svg = Dash.wave(1).replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" fill="${color}" `).replace(' aria-hidden="true"', '');
+  document.documentElement.style.setProperty('--ds-wave', `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+}
+
+// cartão do menu com a última nota do diagnóstico
+async function railScore() {
+  const last = await window.api.diag.last(), r = last?.result, box = $('#railScore'); if (!box) return;
+  const n = r?.overall, pend = r ? r.findings.filter(f => f.sev === 'critical' || f.sev === 'warn').length : 0;
+  $('#railDot').hidden = !pend;
+  box.innerHTML = `<div class="rail-score-top"><div><span>Nota do PC</span><b>${n ?? '—'}<small>${n == null ? '' : '/100'}</small></b></div><button class="rail-round" title="Abrir o Diagnóstico" aria-label="Abrir o Diagnóstico">${icon('diag')}</button></div>
+    <p>${r ? (pend ? `Resolva ${pend} pendência(s) para subir a nota` : 'Nenhuma pendência no último diagnóstico') : 'Faça o diagnóstico para ver a nota'}</p>
+    <div class="rail-meter"><i style="width:${Math.max(18, n || 0)}%"><b>${n == null ? '—' : n + '%'}</b></i></div>`;
+  box.querySelector('button').onclick = () => go('diag');
+}
+
 go = (name, params) => {
   if (!Pages[name]) return;
+  if (current && S.hist) railScore();
   Pages[current]?.destroy?.();
   current = name;
   drawTabs(name);
@@ -42,12 +61,26 @@ function addLog(line) {
     const b = el('button', 'nav-item', `${icon(ic)}<span>${title}</span>`);
     b.dataset.sec = title; b.onclick = () => go(lastTab[title] || pages[0]); return b;
   }));
-  $('#adminChip').className = 'chip ' + (d.admin ? 'ok' : 'warn');
+  $('#adminChip').className = d.admin ? 'ok' : 'warn';
   $('#adminChip').textContent = d.admin ? 'Administrador' : 'Sem administrador';
+  S.user = d.user; S.host = d.host;
+  $('#railName').textContent = d.user || 'Alchemy Tweaks';
+  $('#railAvatar').textContent = String(d.user || 'A').slice(0, 1).toUpperCase();
+  $('#railBell').onclick = () => go('consult', { view: 'list' });
+  $('#railSearch').onkeydown = e => {   // Enter leva o texto para a busca da tela Tweaks
+    if (e.key !== 'Enter') return; const q = e.target.value; e.target.value = '';
+    go('tweaks'); Pages.tweaks.focusSearch(); const box = $('#tw-search'); if (box) { box.value = q; box.dispatchEvent(new Event('input', { bubbles: true })); }
+  };
+  railScore();
   $('#adminBanner').hidden = d.admin;
   $('#btnAdmin').onclick = () => window.api.relaunchAdmin();
-  $('#btnTheme').onclick = () => { Theme.toggle(); window.api.syncTitlebar(); $('#themeLabel').textContent = Theme.current() === 'light' ? 'Tema escuro' : 'Tema claro'; if (current === 'network') drawSoon(); };
-  $('#themeLabel').textContent = Theme.current() === 'light' ? 'Tema escuro' : 'Tema claro';
+  $('#btnTheme').onclick = () => { Theme.toggle(); window.api.syncTitlebar(); drawArt(); if (current === 'network') drawSoon(); };
+  $('#btnHardware').onclick = () => go('hardware');
+  $('#btnExport').onclick = async () => {
+    if (!(await window.api.diag.last())) return toast('Faça o diagnóstico primeiro.');
+    const r = await window.api.diag.export(); if (r?.error) toast(r.error); else if (r?.path) toast('Relatório salvo.');
+  };
+  drawArt();
   $('#btnLogs').onclick = () => ($('#logPanel').hidden = !$('#logPanel').hidden);
   $('#btnCloseLogs').onclick = () => ($('#logPanel').hidden = true);
   $('#btnOpenLogs').onclick = () => window.api.openLogs();
@@ -59,8 +92,8 @@ function addLog(line) {
   addEventListener('click', e => { const b = e.target.closest?.('[data-ai]'); if (!b) return; e.stopPropagation(); go('consult', { ask: b.dataset.ai }); }, true);
 
   S.logs.forEach(l => { const m = l.match(/\] \[(\w+)\]/); $('#logText').append(el('span', m ? 'l-' + m[1] : '', esc(l) + '\n')); });
-  window.api.onLog(l => { addLog(l); if (current === 'home') Pages.home.render($('#page .page-in'), {}); });
-  window.api.onLive(l => { S.live = l; if (current === 'home') Pages.home.onLive(); });
+  window.api.onLog(l => addLog(l));
+  window.api.onLive(l => { S.live = l; S.hist = [...S.hist, { at: Date.now(), cpu: l.cpu, ram: Math.round(l.ramUsed / l.ramTotal * 100) }].slice(-60); if (current === 'home') Pages.home.onLive(); });
   window.api.hk.health().then(h => { S.health = h; if (current === 'home') Pages.home.render($('#page .page-in'), {}); });
   window.api.sysinfo().then(s => { S.sys = s; if (current === 'home') Pages.home.render($('#page .page-in'), {}); });
 

@@ -70,25 +70,28 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
   // responde em pedaços (onToken) e devolve o texto inteiro
   // opts.extra: trechos do app escolhidos para a pergunta; opts.facts: medicoes ligadas a ela, repetidas junto da pergunta
   async function ask(key, report, messages, opts = {}) {
+    const turns = core.history(messages);
+    if (!turns.length || turns.at(-1).role !== 'user') return { error: 'Escreva a sua pergunta.' };
+    return complete(key, [{ role: 'system', content: core.system(report, opts.extra) }, ...core.remind(turns, opts.facts)], onToken);
+  }
+
+  async function complete(key, messages, token, max = 1400) {
     if (!MODELS[key] || !installed(key)) return { error: 'Instale o consultor primeiro.' };
     if (busy()) return { error: 'Há um jogo ou uma captura em andamento. A conversa fica pausada para não disputar a placa de vídeo.' };
-    let turns = core.history(messages);
-    if (!turns.length || turns.at(-1).role !== 'user') return { error: 'Escreva a sua pergunta.' };
-    turns = core.remind(turns, opts.facts);
     if (abort) return { error: 'Aguarde a resposta atual terminar.' };
     clearTimeout(idle); let text = '', mine = null;
     try {
       const s = await start(key);
       mine = abort = new AbortController();
       const r = await fetch(`${s.url}/v1/chat/completions`, { method: 'POST', headers: s.headers, signal: AbortSignal.any([mine.signal, AbortSignal.timeout(300000)]),
-        body: JSON.stringify({ messages: [{ role: 'system', content: core.system(report, opts.extra) }, ...turns], temperature: 0, max_tokens: 1400, stream: true, chat_template_kwargs: { enable_thinking: false } }) });
+        body: JSON.stringify({ messages, temperature: 0, max_tokens: max, stream: true, chat_template_kwargs: { enable_thinking: false } }) });
       if (!r.ok) throw new Error((await r.text()).includes('exceed') ? 'A conversa ficou longa demais. Comece uma nova.' : 'O modelo não respondeu.');
       const dec = new TextDecoder(); let buf = '';
       for await (const chunk of r.body) {
         buf += dec.decode(chunk, { stream: true }); const lines = buf.split('\n'); buf = lines.pop();
         for (const l of lines) {
           if (!l.startsWith('data: ') || l.includes('[DONE]')) continue;
-          const t = JSON.parse(l.slice(6)).choices?.[0]?.delta?.content; if (t) { text += t; onToken(t); }
+          const t = JSON.parse(l.slice(6)).choices?.[0]?.delta?.content; if (t) { text += t; token(t); }
         }
       }
       return text.trim() ? { text: text.trim(), risky: core.risky(text) } : { error: 'O modelo devolveu uma resposta vazia.' };
@@ -98,7 +101,7 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
     } finally { if (abort === mine) abort = null; clearTimeout(idle); idle = setTimeout(unload, IDLE_MS); }
   }
 
-  return { status, install, cancel: () => job?.abort(), remove, ask, stop: () => abort?.abort(), unload, shutdown() { job?.abort(); unload(); } };
+  return { status, install, cancel: () => job?.abort(), remove, ask, complete, stop: () => abort?.abort(), unload, shutdown() { job?.abort(); unload(); } };
 }
 
 module.exports = { createConsultant, MODELS, RUNTIME, gpuInfo };

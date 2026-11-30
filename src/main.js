@@ -129,9 +129,14 @@ ipcMain.handle('init', () => {
   liveTimer ||= setInterval(() => win?.webContents.send('live', system.sample()), 2000);
   let logs = [];
   try { logs = fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean); } catch {}
-  return { resume: fs.existsSync(path.join(app.getPath('userData'), 'setup-pending.json')), tweaks: engine.tweaks, profiles: engine.profiles, applied: readApplied(), admin: isAdmin(), version: app.getVersion(), logs };
+  return { resume: fs.existsSync(path.join(app.getPath('userData'), 'setup-pending.json')), tweaks: engine.tweaks, profiles: engine.profiles, applied: readApplied(), admin: isAdmin(), user: require('os').userInfo().username, host: require('os').hostname(), version: app.getVersion(), logs };
 });
 ipcMain.handle('sysinfo', () => system.sysinfo());
+// leituras leves da tela inicial: placa de vídeo (nvidia-smi) e total de bytes da rede (netstat -e, local)
+ipcMain.handle('dash:gpu', async () => ({ gpu: await sensors.gpu(), cpuTemp: lhmod.current().cpu?.temp ?? null }));
+ipcMain.handle('dash:bytes', () => new Promise(res => require('child_process').execFile('netstat.exe', ['-e'], { windowsHide: true, timeout: 4000 }, (e, out) => {
+  const m = !e && String(out).match(/^Bytes\s+(\d+)\s+(\d+)/im); res(m ? { at: Date.now(), down: Number(m[1]), up: Number(m[2]) } : null);
+})));
 
 ipcMain.handle('relaunch-admin', () => {
   const args = app.isPackaged ? [] : [app.getAppPath()];
@@ -270,14 +275,15 @@ ipcMain.handle('qos:remove', () => writeOp('QoS: politicas do Alchemy removidas'
 const bench = require('./bench');
 const benchFile = () => path.join(app.getPath('userData'), 'benchmark.json');
 ipcMain.handle('bench:history', () => bench.withDeltas(bench.read(benchFile())));
-ipcMain.handle('bench:run', async (_e, { label }) => {
-  try {
+async function runBench(label) {
     log('INFO', 'Benchmark iniciado (≈ 12 s) — evite usar o PC durante a medição');
     const r = await bench.run(ev => win?.webContents.send('bench:event', ev));
     const hist = bench.save(benchFile(), label, r, Object.keys(readApplied()).length);
     log('OK', `Benchmark concluído: CPU ${r.cpu} MB/s, RAM ${r.mem} GB/s, timer ${r.latency.avg} ms`);
-    return { history: bench.withDeltas(hist) };
-  } catch (e) { return { error: e.message }; }
+    return { history: bench.withDeltas(hist), latest: r };
+}
+ipcMain.handle('bench:run', async (_e, { label }) => {
+  try { return await runBench(label); } catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('bench:clear', () => { try { fs.unlinkSync(benchFile()); } catch {} return []; });
 
@@ -310,11 +316,11 @@ let lastDiag = null;
 const diagLast = () => path.join(app.getPath('userData'), 'diagnostics-last.json');
 ipcMain.handle('diag:last', () => { try { const d = JSON.parse(fs.readFileSync(diagLast(), 'utf8')); lastDiag = d.result; return d; } catch { return null; } });
 ipcMain.handle('diag:history', () => readDiag().map(({ f, ...h }) => h));
-ipcMain.handle('diag:run', async () => {
-  try {
+// roda o diagnóstico, guarda no histórico e como "último"
+async function runDiag(emit) {
     log('INFO', 'Diagnóstico geral iniciado (somente leitura)');
     const prev = readDiag().at(-1) || null;
-    const r = await diag.run(ev => win?.webContents.send('diag:event', ev));
+    const r = await diag.run(emit);
     lastDiag = r;
     const entry = { at: r.at, overall: r.overall, areas: r.areas.map(a => ({ id: a.id, score: a.score })), warn: r.findings.filter(f => f.sev === 'warn').length, critical: r.findings.filter(f => f.sev === 'critical').length, f: r.findings.map(f => [f.id, f.sev, f.title]) };
     const all = [...readDiag(), entry];
@@ -324,7 +330,9 @@ ipcMain.handle('diag:run', async () => {
     const out = { result: r, prev, changes: diag.diff(prev?.f, r.findings), history: hist.map(({ f, ...h }) => h) };
     try { fs.writeFileSync(diagLast(), JSON.stringify(out)); } catch {}
     return out;
-  } catch (e) { return { error: e.message }; }
+}
+ipcMain.handle('diag:run', async () => {
+  try { return await runDiag(ev => win?.webContents.send('diag:event', ev)); } catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('diag:export', async () => {
   if (!lastDiag) return { error: 'Rode o diagnóstico antes de exportar.' };
@@ -382,7 +390,9 @@ async function appData() {
     const hidden = new Set(readJson(hiddenFile(), []));
     games = (await library()).filter(g => !hidden.has(g.id)).map(g => { const p = gamesm.profileFor(g); return { name: g.name, kindLabel: p.kind.label, tips: p.tips, disk: g.disk, size: g.size, advice: g.advice.map(a => a.text) }; });
   } catch (e) { log('WARN', `IA: jogos não lidos (${e.message})`); }
-  return { captures: readFileJson('captures.json', []), applied: readApplied(), history: readDiag(), games, tests: testStore.read(testsFile()), bench: bench.read(benchFile()) };
+  let check = null;
+  try { check = checkup().facts('plan') || checkup().facts('result'); } catch (e) { log('WARN', `IA: check-up não lido (${e.message})`); }
+  return { checkup: check, captures: readFileJson('captures.json', []), applied: readApplied(), history: readDiag(), games, tests: testStore.read(testsFile()), bench: bench.read(benchFile()) };
 }
 ipcMain.handle('cs:ask', async (_e, a) => {
   const r = lastReport(); if (!r) return { error: 'Faça o diagnóstico primeiro.' };
@@ -641,6 +651,39 @@ ipcMain.handle('lab:measure', async (_e, { mode, process: proc, seconds }) => {
 ipcMain.handle('lab:cancel', () => pmon.stop());
 ipcMain.handle('lab:metrics', () => labm.METRICS);
 ipcMain.handle('lab:analyze', (_e, { mode, before, after }) => labm.analyze(mode, before, after));
+
+// ---- check-up completo (varre, mostra o plano, corrige o que foi marcado e desfaz) ----
+const junk = require('./junk');
+let checkupInstance = null;
+const cuEmit = ev => win?.webContents.send('cu:event', ev);
+const checkup = () => (checkupInstance ||= require('./checkup').createCheckup({
+  file: path.join(app.getPath('userData'), 'checkup.json'), engine, hk, apps, winhealth: require('./winhealth'), junk, net: netdiag, log, isAdmin,
+  diag: async () => (await runDiag(ev => cuEmit({ type: 'diag', area: ev.area }))).result,
+  bench: label => runBench(label), applied: readApplied, saveApplied: writeApplied, backup: backupState,
+  advice: async () => (await library()).flatMap(g => g.advice.filter(x => x.sev === 'warn').map(x => x.text)),
+}));
+// o check-up divide a mesma trava das outras escritas do app
+async function exclusive(fn) {
+  if (busy) return { error: 'Ja existe uma execucao em andamento.' };
+  busy = true;
+  try { return await fn(); } catch (e) { log('ERROR', `Check-up: ${e.message}`); return { error: e.message }; } finally { busy = false; }
+}
+// modelo para os textos do check-up: o instalado, de preferência o que não é experimental
+const cuModel = async () => (await consultant().status()).models.filter(m => m.installed).sort((a, b) => a.experimental - b.experimental)[0] || null;
+ipcMain.handle('cu:state', async () => ({ ...checkup().state(), admin: isAdmin(), model: await cuModel() }));
+ipcMain.handle('cu:ai', async (_e, { what, key }) => {
+  try {
+    const model = await cuModel(); if (!model) return { error: 'Nenhum modelo de IA instalado.' };
+    const facts = checkup().facts(what, key); if (!facts) return { error: 'Não há dados para explicar. Faça a análise de novo.' };
+    const r = await consultant().complete(model.key, require('./checkup-ai').messages(what, facts), t => cuEmit({ type: 'token', what, key, t }), 700);
+    return { ...r, model: model.name };
+  } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('cu:ai-stop', () => consultantInstance?.stop());
+ipcMain.handle('cu:scan', (_e, mode) => { consultantInstance?.unload(); return exclusive(() => checkup().scan(mode, cuEmit)); });
+ipcMain.handle('cu:run', (_e, { keys, restorePoint }) => (consultantInstance?.unload(), exclusive(async () => ({ ...(await checkup().run(keys, { restorePoint }, cuEmit)), applied: readApplied() }))));
+ipcMain.handle('cu:undo', () => exclusive(async () => ({ ...(await checkup().undo(cuEmit)), applied: readApplied() })));
+ipcMain.handle('cu:cancel', () => checkup().cancel());
 
 // ---- Meus jogos (perfis por jogo) ----
 const gamesm = require('./games');

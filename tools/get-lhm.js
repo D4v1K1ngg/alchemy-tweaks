@@ -9,6 +9,8 @@ const REPO = 'LibreHardwareMonitor/LibreHardwareMonitor';
 const OUT = path.join(__dirname, '..', 'vendor', 'lhm');
 const yes = process.argv.includes('--yes');
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
+// chamado de dentro do PowerShell 7, o Windows PowerShell herdaria os módulos dele e o Expand-Archive falha
+const windowsEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
 
 (async () => {
   const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'alchemy-tweaks-installer', Accept: 'application/vnd.github+json' } });
@@ -30,7 +32,7 @@ const mb = n => (n / 1048576).toFixed(1) + ' MB';
   const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
   const zip = path.join(os.tmpdir(), `lhm-${Date.now()}.zip`); fs.writeFileSync(zip, buf);
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
-  execFileSync('powershell.exe', ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${OUT}' -Force; Get-ChildItem '${OUT}' -Recurse -File | Unblock-File`], { stdio: 'inherit' });
+  execFileSync('powershell.exe', ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${OUT}' -Force; Get-ChildItem '${OUT}' -Recurse -File | Unblock-File`], { stdio: 'inherit', env: windowsEnv() });
   fs.unlinkSync(zip);
   const dlls = fs.readdirSync(OUT).filter(f => /\.dll$/i.test(f));
   if (!dlls.includes('LibreHardwareMonitorLib.dll')) throw new Error('LibreHardwareMonitorLib.dll não veio no pacote; instalação abortada.');

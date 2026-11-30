@@ -15,6 +15,10 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    # bash em todos os passos: o PowerShell 7 do runner passa os próprios módulos para o Windows PowerShell que o app usa
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

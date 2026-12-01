@@ -17,6 +17,10 @@ const D = require('../src/tweak-details'), eng = require('../src/engine'), K = r
   const x = await K.select(['o que o ajuste #28 e o #43 fazem?'], { games: [] }, eng.tweaks, null);
   for (const tag of ['T28', 'T43']) assert(/Ficha completa: O que faz: /.test(x.find(d => d.tag === tag).text), tag);
   assert(K.relevantFacts(['o que o ajuste #28 faz?'], [], x).every(f => !/Ficha completa/.test(f.text)));
+  // "como aplico o que você falou?": o ajuste citado na resposta anterior volta, com o caminho certo na tela
+  const follow = await K.select(['como aplicar o dns que voce falou ?'], { games: [] }, eng.tweaks, null, 'a gente pode aplicar o ajuste #147 aqui');
+  assert(/Onde fica: menu Tweaks, categoria Rede; ligue o ajuste e clique em Aplicar na barra de baixo/.test(follow.find(d => d.tag === 'T147')?.text || ''));
+  assert(!(await K.select(['como aplicar o dns que voce falou ?'], { games: [] }, eng.tweaks, null, 'ajuste #9999')).some(d => d.tag === 'T9999'));
   const many = await K.select(['#01 #02 #03 #05 #06 #07 #08 #09 #10'], { games: [] }, eng.tweaks, null);
   assert(many.filter(d => /Ficha completa/.test(d.text)).length <= 6);
   const report = { overall: 80, machine: { type: 'Desktop', cpu: 'x', gpu: 'y', ramGB: 16, sysMedia: 'SSD', build: 26000 }, findings: Array.from({ length: 50 }, (_, i) => ({ id: `f${i}`, sev: 'ok', title: 'Verificação', evidence: 'x'.repeat(80), area: 'perf' })) };

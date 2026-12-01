@@ -1,5 +1,17 @@
 [
   {
+    "versao": "5.16.0",
+    "data": "2026-12-01",
+    "titulo": "A IA com uma base técnica",
+    "itens": [
+      "**Base técnica para a IA:** 60 artigos curtos sobre tela azul, desligamentos, temperatura, jogos, discos, rede, áudio, USB e segurança. 27 têm fonte oficial; os outros são orientação geral. A resposta mostra os artigos usados e o link da fonte.",
+      "**O diagnóstico puxa o artigo certo:** numa pergunta geral, a IA recebe o artigo do problema que o diagnóstico encontrou.",
+      "**A IA lembra o que ela citou:** “como aplico o que você falou?” agora traz o ajuste da resposta anterior e o caminho certo na tela.",
+      "**Marcação mais útil:** laranja só para afirmação sobre o seu PC sem medição citada; vermelho para número fora dos dados. O que não está marcado também pode estar errado.",
+      "Comandos aparecem em destaque nas respostas."
+    ]
+  },
+  {
     "versao": "5.15.0",
     "data": "2026-12-01",
     "titulo": "Desfazer de verdade",

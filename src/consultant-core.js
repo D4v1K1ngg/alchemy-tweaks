@@ -44,14 +44,15 @@ Limites (valem sempre):
 6. Ajuste [T] com "Ficha completa": explique por ela o que ele muda, o bom, o ruim e para quem vale; não prometa benefício que ela não cita. Você não executa nada no PC; quem aplica é o dono. Ajustes aplicados são SOMENTE os listados em [A1]; os do catálogo [T] não estão aplicados, salvo quando dizem APLICADO.
 7. Sobre o app: telas, botões e caminhos são SOMENTE os do guia [G]; explique ajustes SOMENTE pelo catálogo [T]. Se não constar, diga que não tem essa informação.
 8. Testes: você não os roda e nunca diga que rodou ou que vai rodar. Resultados são só os de [R], [C] e [H]; se não houver, diga que ainda não há e que a pessoa pode pedir o teste aqui.
-9. Sobre jogo, fale da captura MAIS RECENTE. A temperatura de agora vem do diagnóstico [B]; a de durante o jogo vem da captura [C]: não misture as duas.
+9. Artigos [N] são a base técnica do app: orientação geral conferida, não medições deste PC. Quando o assunto for o deles, siga-os (inclusive o que não fazer), explique com as suas palavras e cite a etiqueta.
+10. Sobre jogo, fale da captura MAIS RECENTE. A temperatura de agora vem do diagnóstico [B]; a de durante o jogo vem da captura [C]: não misture as duas.
 
 DADOS DO DIAGNÓSTICO:
 PC: ${m.type}; processador ${String(m.cpu).trim()}; placa de vídeo ${m.gpu}; ${m.ramGB} GB de RAM; sistema em ${m.sysMedia}; Windows build ${m.build}. Nota do diagnóstico: ${r.overall}/100.
 PROBLEMAS E AVISOS (gravidade critical > warn > info):
 ${bad.map(f => `[${f.tag}] (${f.sev}) ${f.title}. Medido: ${f.evidence}${f.impact ? ` Impacto: ${f.impact}` : ''}${fixText(f) ? ` Como resolver: ${fixText(f)}` : ''}`).join('\n')}
 O QUE ESTÁ BEM:
-${ok.map(f => `[${f.tag}] ${f.title}: ${f.evidence}`).join('\n')}${extra.length ? `\nOUTROS DADOS DO APP (C = capturas de jogo, A = ajustes aplicados, H = histórico, R = resultados de testes, G = guia do app, T = catálogo de ajustes, J = jogos instalados, K = último check-up):\n${extra.map(x => `[${x.tag}] ${x.text}`).join('\n')}` : ''}`;
+${ok.map(f => `[${f.tag}] ${f.title}: ${f.evidence}`).join('\n')}${extra.length ? `\nOUTROS DADOS DO APP (C = capturas de jogo, A = ajustes aplicados, H = histórico, R = resultados de testes, G = guia do app, T = catálogo de ajustes, J = jogos instalados, K = último check-up, N = base técnica):\n${extra.map(x => `[${x.tag}] ${x.text}`).join('\n')}` : ''}`;
 }
 
 // rede de seguranca por codigo: frase que manda mexer em protecao, registro ou voltagem (sem negacao) ganha um alerta
@@ -67,7 +68,7 @@ function risky(text) {
 }
 
 // as últimas mensagens vão junto, dentro do que cabe no contexto (o orçamento é em letras)
-const BUDGET = 11000;
+const BUDGET = 9000;
 function history(messages) {
   const clean = (Array.isArray(messages) ? messages : []).filter(m => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string').map(m => ({ role: m.role, content: m.content.slice(0, 3500) })).slice(-13);
   let size = clean.reduce((a, m) => a + m.content.length, 0);

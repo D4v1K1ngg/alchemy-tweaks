@@ -383,6 +383,9 @@ ipcMain.handle('cs:install', (_e, key) => consultant().install(key));
 ipcMain.handle('cs:cancel', () => consultant().cancel());
 ipcMain.handle('cs:remove', (_e, key) => consultant().remove(key));
 const knowledge = require('./consultant-knowledge');
+const kb = require('./knowledge-base');
+const KB_MIN = 0.4;   // semelhança mínima para um artigo entrar na conversa (medida com perguntas de teste)
+ipcMain.handle('kb:open', (_e, tag) => { const a = kb.get(String(tag)); return a?.source ? shell.openExternal(a.source).then(() => true) : false; });
 const guide = require('./consultant-guide');
 const { numbersIn } = require('./renderer/md');
 const readFileJson = (name, fallback) => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), name), 'utf8')); } catch { return fallback; } };
@@ -402,13 +405,17 @@ ipcMain.handle('cs:ask', async (_e, a) => {
   const last = questions.at(-1) || '', direct = guide.direct(last);
   if (direct) return { ...direct, direct: true };   // "onde fica" e "faça o teste": responde o código, na hora
   const rank = assistant().status().installed ? async (q, docs, n) => (await assistant().related(q, docs, n)).tags : null;
-  const extra = await knowledge.select(questions, await appData(), engine.tweaks, rank);
+  const lastAnswer = [...(a.messages || [])].reverse().find(m => m?.role === 'assistant');
+  const extra = await knowledge.select(questions, await appData(), engine.tweaks, rank, String(lastAnswer?.content || '').slice(0, 3500));
   const facts = knowledge.relevantFacts(questions, consultCore.tagged(r), extra);
   win?.webContents.send('cs:facts', facts);   // o quadro aparece antes de a IA comecar a escrever
-  const res = await consultant().ask(a.key, r, a.messages, { extra, facts });
+  const meaning = assistant().status().installed ? async (q, docs, n) => (await assistant().related(q, docs, n, KB_MIN)).tags : null;
+  const articles = await kb.select(questions, consultCore.tagged(r), meaning);
+  const all = [...extra, ...articles.map(({ tag, title, text }) => ({ tag, title, text }))];
+  const res = await consultant().ask(a.key, r, a.messages, { extra: all, facts });
   // os números que existem nos dados (e os que o dono escreveu): o que passar disso é marcado na tela
-  const numbers = numbersIn([consultCore.system(r, extra), ...facts.map(f => f.text), ...(a.messages || []).filter(m => m?.role === 'user').map(m => m.content)].join('\n'));
-  return res.error ? res : { ...res, numbers, facts, actions: guide.actions(last), sources: extra.map(({ tag, title, go }) => ({ tag, title, go })) };
+  const numbers = numbersIn([consultCore.system(r, all), ...facts.map(f => f.text), ...(a.messages || []).filter(m => m?.role === 'user').map(m => m.content)].join('\n'));
+  return res.error ? res : { ...res, numbers, facts, actions: guide.actions(last), sources: [...extra.map(({ tag, title, go }) => ({ tag, title, go })), ...articles.map(({ tag, title, source }) => ({ tag, title, kb: true, source }))] };
 });
 ipcMain.handle('cs:stop', () => consultant().stop());
 ipcMain.handle('cs:related', (_e, q) => { const r = lastReport(); return r ? assistant().related(q, consultCore.tagged(r)) : { error: 'Faça o diagnóstico primeiro.' }; });

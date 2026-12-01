@@ -60,7 +60,7 @@ contextBridge.exposeInMainWorld('api', {
   ai: { status: () => ipcRenderer.invoke('ai:status'), install: () => ipcRenderer.invoke('ai:install'), cancel: () => ipcRenderer.invoke('ai:cancel'), remove: () => ipcRenderer.invoke('ai:remove'),
     search: q => ipcRenderer.invoke('ai:search', q), terms: () => ipcRenderer.invoke('ai:terms'), onProgress: cb => ipcRenderer.on('ai:progress', (_e, p) => cb(p)) },
   cs: { get: () => ipcRenderer.invoke('cs:get'), install: k => ipcRenderer.invoke('cs:install', k), cancel: () => ipcRenderer.invoke('cs:cancel'), remove: k => ipcRenderer.invoke('cs:remove', k),
-    ask: a => ipcRenderer.invoke('cs:ask', a), stop: () => ipcRenderer.invoke('cs:stop'), related: q => ipcRenderer.invoke('cs:related', q),
+    ask: a => ipcRenderer.invoke('cs:ask', a), stop: () => ipcRenderer.invoke('cs:stop'), related: q => ipcRenderer.invoke('cs:related', q), openSource: tag => ipcRenderer.invoke('kb:open', tag),
     onProgress: cb => ipcRenderer.on('cs:progress', (_e, p) => cb(p)), onToken: cb => ipcRenderer.on('cs:token', (_e, t) => cb(t)), onFacts: cb => ipcRenderer.on('cs:facts', (_e, f) => cb(f)) },
   syncTitlebar: () => ipcRenderer.invoke('titlebar:sync'),
   games: { scan: () => ipcRenderer.invoke('games:scan'), gpu: a => ipcRenderer.invoke('games:gpu', a), add: () => ipcRenderer.invoke('games:add'), remove: id => ipcRenderer.invoke('games:remove', id), hide: a => ipcRenderer.invoke('games:hide', a), exe: a => ipcRenderer.invoke('games:exe', a) },

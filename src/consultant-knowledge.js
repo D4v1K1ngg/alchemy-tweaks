@@ -92,7 +92,7 @@ function testDocs(questions, data) {
 function searchable({ games = [], applied = {} }, tweaks) {
   return [
     ...tweaks.filter(t => !t.dup).map(t => ({ tag: `T${t.id}`, title: t.nome, evidence: t.desc, go: ['tweaks', t.id], tweak: t,
-      text: `Ajuste do catálogo #${t.id} ${t.nome} (${applied[t.id] ? 'APLICADO neste PC' : 'NÃO aplicado neste PC'}): ${t.desc}. Risco ${t.risk.toLowerCase()}: ${t.riskMsg}${STATUS[t.evidence] ? ` Avaliação: ${STATUS[t.evidence]}.` : ''}${t.remove?.trim() ? ' Tem o botão Reverter.' : ' Não tem como desfazer.'}` })),
+      text: `Ajuste do catálogo #${t.id} ${t.nome} (${applied[t.id] ? 'APLICADO neste PC' : 'NÃO aplicado neste PC'}): ${t.desc}. Risco ${t.risk.toLowerCase()}: ${t.riskMsg}${STATUS[t.evidence] ? ` Avaliação: ${STATUS[t.evidence]}.` : ''}${t.remove?.trim() ? ' Tem o botão Reverter.' : ' Não tem como desfazer.'} Onde fica: menu Tweaks, categoria ${t.cat}; ligue o ajuste e clique em Aplicar na barra de baixo (o botão Reverter fica na mesma barra, não no cartão).` })),
     ...games.map((g, i) => ({ tag: `J${i + 1}`, title: g.name, evidence: `jogo instalado, ${g.kindLabel || ''}: configurações e dicas`, go: ['games'], game: g.name,
       text: `Jogo instalado: ${g.name}${g.kindLabel ? ` (${g.kindLabel})` : ''}.${g.disk ? ` Instalado na unidade ${g.disk.letter}:${g.disk.media ? `, que é um ${g.disk.media === 'SSD' ? 'SSD' : 'HD'}` : ''}.` : ' O app não sabe em qual unidade está instalado.'}${g.size ? ` Ocupa ${Math.round(g.size / 2 ** 30)} GB.` : ''}${g.advice?.length ? ` O app concluiu: ${g.advice.join(' ')}` : ''} Dicas do app: ${(g.tips || []).join(' ') || 'nenhuma específica para este jogo.'}` })),
   ];
@@ -105,9 +105,9 @@ function keywordRank(question, docs, n) {
 }
 
 // citados pelo numero ou pelo nome do jogo entram sempre; o resto vem da busca
-async function select(questions, data, tweaks, rank) {
+async function select(questions, data, tweaks, rank, context = '') {
   const byId = new Map(tweaks.map(t => [t.id, t])), docs = searchable(data, tweaks), q = questions.join('\n'), n = norm(q);
-  const tags = new Set([...q.matchAll(/#\s?(\d{1,3})\b/g)].map(m => `T${m[1].padStart(2, '0')}`)), cited = new Set(tags);
+  const tags = new Set([...`${q}\n${context}`.matchAll(/#\s?(\d{1,3})\b/g)].map(m => `T${m[1].padStart(2, '0')}`).filter(t => byId.has(t.slice(1)))), cited = new Set(tags);
   // um repetido citado pelo número também tem ficha
   for (const id of [...cited].map(t => t.slice(1))) { const t = byId.get(id); if (t?.dup) docs.push({ tag: `T${id}`, title: t.nome, evidence: t.desc, go: ['tweaks', id], tweak: t, text: `Ajuste do catálogo #${id} ${t.nome} (repetido do #${t.dup}). Risco ${t.risk.toLowerCase()}: ${t.riskMsg}` }); }
   docs.filter(d => d.game && (n.includes(norm(d.game)) || n.includes(norm(d.game.split(':')[0])))).forEach(d => tags.add(d.tag));
@@ -145,7 +145,7 @@ const TOPICS = [
 const GENERAL = /como (esta|ta) (o )?meu|analis|recomend|urgente|o que (eu )?(faco|fazer|devo)|melhorar/;
 const MAX_FACTS = 5, MAX_RESULTS = 8;
 // perguntas sobre o uso do app ou sobre um ajuste: o quadro mostra o próprio guia ou catálogo
-const GUIDE_Q = /\bonde\b|como (eu )?(uso|usar|faco|abro|ativo|ligo)|\babas?\b|\btelas?\b|\bmenu\b|categoria|tipos? de ajustes?|(quais|que) (ajustes|tweaks)/;
+const GUIDE_Q = /\bonde\b|como (eu )?(uso|usar|faco|abro|ativo|ligo|aplico|aplicar|reverto|reverter|desfaco|desfazer)|\babas?\b|\btelas?\b|\bmenu\b|categoria|tipos? de ajustes?|(quais|que) (ajustes|tweaks)/;
 const TWEAK_Q = /(para que serve|o que faz|explic).*(ajuste|tweak)|(ajuste|tweak) d[eao] /;
 
 // findings: achados ja etiquetados do diagnostico; docs: trechos do app desta pergunta

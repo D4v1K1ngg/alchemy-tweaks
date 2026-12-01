@@ -74,7 +74,8 @@ function createAssistant({ dir, tweaks, log, onProgress }) {
   }
 
   // consultor sem modelo de conversa: quais achados do diagnostico tem a ver com a pergunta (nada e gerado)
-  async function related(question, findings, n = 3) {
+  // min: semelhanca minima (a busca sempre devolve os n mais proximos, mesmo sem nada a ver)
+  async function related(question, findings, n = 3, min = -1) {
     const q = String(question || '').trim().slice(0, 300);
     if (q.length < 3) return { error: 'Escreva a sua pergunta.' };
     if (!installed()) return { error: 'Instale o assistente primeiro.' };
@@ -84,7 +85,7 @@ function createAssistant({ dir, tweaks, log, onProgress }) {
       for (let i = 0; i < missing.length; i += 16) (await embed(s, missing.slice(i, i + 16))).forEach((v, k) => cache.set(missing[i + k], v));
       const vectors = texts.map(t => cache.get(t));
       const [v] = await embed(s, [core.queryText(q)]);
-      return { tags: core.rank(v, vectors, findings, n).map(f => f.tag) };
+      return { tags: core.rank(v, vectors, findings, n).filter(f => f.score >= min).map(f => f.tag) };
     } catch (e) { log('WARN', `Assistente: ${e.message}`); return { error: e.message }; }
     finally { clearTimeout(idle); idle = setTimeout(stop, IDLE_MS); }
   }

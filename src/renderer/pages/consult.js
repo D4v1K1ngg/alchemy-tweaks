@@ -27,7 +27,9 @@ const pending = () => items().filter(i => i.sev !== 'ok');
 const have = () => C.d.chat.models.filter(m => m.installed);
 const fixLabel = f => ({ nav: 'Abrir a tela', tweak: 'Ver ajuste', open: 'Abrir no Windows' })[f?.type];
 const answer = m => mdLite(m.content, new Set([...items().map(i => i.tag), ...(m.sources || []).map(s => s.tag)]), !m.direct, m.numbers);
-const stamp = m => { const html = answer(m), general = html.includes('class="cs-gen"') || html.includes('class="cs-bad"'); return `${m.risky ? '<div class="cs-risk">Atenção: esta resposta fala em mexer em proteção, registro ou voltagem. Não siga sem confirmar em uma fonte confiável.</div>' : ''}<div class="cs-stamp${general ? ' free' : ''}">${general ? `Sublinhado laranja: opinião ou conhecimento geral da IA, não conferido.${html.includes('class="cs-bad"') ? ' Vermelho: número que não está nos dados do app.' : ''} As etiquetas levam aos dados, mas a IA pode interpretá-los errado.` : 'Com base nos dados do app'}</div>`; };
+// artigos da base técnica que a IA recebeu para esta resposta, com a fonte
+const baseBox = m => { const l = (m.sources || []).filter(s => s.kb); return l.length ? `<div class="cs-base">Base técnica consultada: ${l.map(s => `<button class="cs-cite" data-cite="${s.tag}" title="${esc(s.source || 'Orientação geral, sem fonte conferida')}">${s.tag}</button> ${esc(s.title)}${s.source ? ` <a data-source="${s.tag}" href="#">${esc(new URL(s.source).hostname.replace(/^www\./, ''))}</a>` : ''}`).join(' · ')}</div>` : ''; };
+const stamp = m => { const html = answer(m), general = html.includes('class="cs-gen"') || html.includes('class="cs-bad"'); return `${m.risky ? '<div class="cs-risk">Atenção: esta resposta fala em mexer em proteção, registro ou voltagem. Não siga sem confirmar em uma fonte confiável.</div>' : ''}${baseBox(m)}<div class="cs-stamp${general ? ' free' : ''}">${html.includes('class="cs-gen"') ? 'Laranja: afirmação sobre o seu PC sem medição citada. ' : ''}${html.includes('class="cs-bad"') ? 'Vermelho: número que não está nos dados do app. ' : ''}A IA pode errar também no que não está marcado: confira antes de mudar algo.</div>`; };
 
 // medicoes escritas pelo codigo, acima do texto da IA
 const factsBox = m => (m.facts?.length ? `<div class="cs-facts"><b>O que foi medido sobre isso</b>${m.facts.map(f => `<div><button class="cs-cite" data-cite="${f.tag}">${f.tag}</button><span><strong>${esc(f.title)}</strong> ${esc(f.text.length > 200 ? `${f.text.slice(0, 200)}…` : f.text)}</span></div>`).join('')}</div>` : '');
@@ -155,12 +157,13 @@ Pages.consult = {
     r.addEventListener('input', e => { if (e.target.id === 'cs-q') C.q = e.target.value; });
     r.addEventListener('change', e => { if (e.target.id === 'cs-model') { C.key = e.target.value; C.msgs = []; draw(); } });
     r.addEventListener('click', async e => {
+      const link = e.target.closest('a[data-source]'); if (link) { e.preventDefault(); return window.api.cs.openSource(link.dataset.source); }
       const b = e.target.closest('button'); if (!b) return;
       const { a, fix, install, remove, say, view, cite, explain, act } = b.dataset;
       if (act) { const [i, k] = act.split(':'), x = C.msgs[i]?.actions?.[k]; if (!x) return; return x.type === 'run' ? runTest(x) : go(x.page, x.params); }
       if (say) return send(say);
       if (view) { C.view = view; C.focus = null; return draw('top'); }
-      if (cite && !/^[PB]/.test(cite)) { const src = C.msgs.flatMap(m => m.sources || []).find(x => x.tag === cite); if (src) go(src.go[0], src.go[1] ? { focus: src.go[1] } : undefined); return; }
+      if (cite && !/^[PB]/.test(cite)) { const src = C.msgs.flatMap(m => m.sources || []).find(x => x.tag === cite); if (src?.kb) return src.source ? window.api.cs.openSource(cite) : toast('Orientação geral do app, sem fonte externa conferida.'); if (src) go(src.go[0], src.go[1] ? { focus: src.go[1] } : undefined); return; }
       if (cite) { C.view = 'list'; C.focus = cite; draw('top'); return $(`.cs-item[data-tag="${cite}"]`, r)?.scrollIntoView({ block: 'center' }); }
       if (explain) { const i = items().find(x => x.tag === explain); return send(`Explique a pendência ${i.tag} (${i.title}) e o que eu devo fazer.`); }
       if (fix) { const f = items().find(i => i.tag === fix).fix; return f.type === 'nav' ? go(f.page) : f.type === 'tweak' ? go('tweaks', { focus: f.id }) : window.api.openSettings(f.uri); }
@@ -176,7 +179,7 @@ Pages.consult = {
     if (C.d) draw();
     if (!C.warned) {   // uma vez por abertura do app
       C.warned = true;
-      confirmModal('Conteúdo gerado por IA', '<p>O que aparece nesta tela é escrito por uma inteligência artificial que roda no seu PC e <b>pode ter erros</b>: afirmações falsas ditas com segurança, interpretações erradas das medições e conselhos que não servem para o seu caso.</p><p>Não assumimos responsabilidade por erros causados pela análise ou pela fala da IA. Confira antes de mudar qualquer coisa no PC.</p><p class="s">Na conversa, o sublinhado laranja marca opinião ou conhecimento geral não conferido, e o vermelho marca números que não estão nos dados do app.</p>', 'Entendi', true);
+      confirmModal('Conteúdo gerado por IA', '<p>O que aparece nesta tela é escrito por uma inteligência artificial que roda no seu PC e <b>pode ter erros</b>: afirmações falsas ditas com segurança, interpretações erradas das medições e conselhos que não servem para o seu caso.</p><p>Não assumimos responsabilidade por erros causados pela análise ou pela fala da IA. Confira antes de mudar qualquer coisa no PC.</p><p class="s">Na conversa, o sublinhado laranja marca afirmações sobre o seu PC sem medição citada, e o vermelho marca números que não estão nos dados do app. O que não está marcado também pode estar errado.</p>', 'Entendi', true);
     }
     refresh().then(() => {   // pergunta vinda de um botão "Analisar com IA": conversa nova
       if (!params.ask || C.busy || root !== r) return;

@@ -7,7 +7,8 @@ const path = require('path');
 
 const DATA = path.join(__dirname, '..', 'data');
 const { tweaks, profiles } = require('./patches').apply(JSON.parse(fs.readFileSync(path.join(DATA, 'tweaks.json'), 'utf8').replace(/^\uFEFF/, '')));
-const prelude = fs.readFileSync(path.join(DATA, 'prelude.ps1'), 'utf8').replace(/^\uFEFF/, '');
+const readPs = f => fs.readFileSync(path.join(DATA, f), 'utf8').replace(/^\uFEFF/, '');
+const prelude = `${readPs('prelude.ps1')}\n${readPs('capture.ps1')}`;
 const byId = new Map(tweaks.map(t => [t.id, t]));
 
 const BOM = '\uFEFF';
@@ -18,6 +19,7 @@ const runner = `
 function Invoke-One {
     param([string]$Id, [string]$Action, [scriptblock]$Block)
     Write-Output ("@@BEG|$Id|$Action")
+    $global:CaptureId = $null
     try {
         $out = & $Block 2>&1
         foreach ($l in @($out)) { if ($l) { Write-Output ("@@OUT|" + [string]$l) } }
@@ -31,9 +33,12 @@ function Invoke-One {
 const call = (id, action, body) => `Invoke-One -Id ${psq(id)} -Action ${psq(action)} -Block {${NL}${body}${NL}}`;
 const assemble = calls => BOM + [prelude, runner, ...calls].join(NL);
 
-function buildScript(ids, action) {
+// applied = o que ja consta como aplicado: so um ajuste ainda nao aplicado tem o valor atual guardado como original
+function buildScript(ids, action, applied = {}) {
   const key = action === 'apply' ? 'apply' : 'remove';
-  return assemble(ids.map(id => call(id, key, byId.get(id)[key])));
+  return assemble(ids.map(id => call(id, key, key === 'apply'
+    ? `Start-Capture ${psq(id)} $${applied[id] ? 'false' : 'true'}${NL}Add-ExtraCapture ${psq(id)}${NL}${byId.get(id).apply}`
+    : `Invoke-Revert ${psq(id)} {${NL}${byId.get(id).remove}${NL}}`)));
 }
 
 // Executa um script PowerShell ja montado, interpretando as linhas @@RES/@@LOG/@@OUT.
@@ -71,8 +76,8 @@ function execute(scriptText, onEvent) {
 }
 
 // Roda uma lista de ids de tweaks; onEvent recebe {type:'log'|'out'|'result', ...}. Resolve com os resultados.
-function run(ids, action, onEvent) {
-  return execute(buildScript(ids.filter(id => byId.has(id)), action), onEvent);
+function run(ids, action, onEvent, applied) {
+  return execute(buildScript(ids.filter(id => byId.has(id)), action, applied), onEvent);
 }
 
 // Blocos avulsos (fora da tabela de tweaks): items = [{ id, action, script }]

@@ -208,6 +208,9 @@ if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado
   // #105: "*HP*" casava com qualquer app com "hp" no nome; agora so pacotes dos proprios fabricantes
   byId.get('105').apply = ['DellInc.*', 'AD2F1837.*', 'E046963F.*', 'B9ECED6F.*'].map(n => `Get-AppxPackage ${q(n)} -EA SilentlyContinue | Remove-AppxPackage -EA SilentlyContinue`).join('\n');
 
+  // o original guardava o valor "anterior" a cada aplicacao: reaplicar perdia o verdadeiro original
+  for (const t of tweaks) if (!/Get-TweakRollbackSnapshot/.test(t.apply)) t.apply = t.apply.replace(/Set-TweakRollbackSnapshot(?= ["'])/g, 'Save-OriginalSnapshot');
+
   // evidencia + notas
   for (const t of tweaks) {
     for (const k of ['nome', 'desc', 'riskMsg', 'benefit']) t[k] = accent(t[k]);

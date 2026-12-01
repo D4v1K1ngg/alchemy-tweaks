@@ -1,5 +1,17 @@
 [
   {
+    "versao": "5.15.0",
+    "data": "2026-12-01",
+    "titulo": "Desfazer de verdade",
+    "itens": [
+      "**Reverter devolve o que você tinha:** o app guarda os valores atuais antes de aplicar um ajuste. O que foi aplicado antes desta versão volta ao padrão.",
+      "**Sem registro, sem mudança:** se não der para guardar o valor anterior, o ajuste não é aplicado.",
+      "**Aviso antes de aplicar:** o app lista os ajustes que não têm volta completa.",
+      "**Ajustes não recomendados separados:** só aparecem em “Mostrar avançados”, pedem confirmação e vêm desligados ao importar um perfil.",
+      "Reaplicar um ajuste não troca mais o valor original guardado."
+    ]
+  },
+  {
     "versao": "5.14.0",
     "data": "2026-12-01",
     "titulo": "Diagnóstico mais limpo e uma IA que conhece cada ajuste",

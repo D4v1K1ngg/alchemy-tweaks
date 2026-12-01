@@ -30,7 +30,7 @@ function paint() {
         ${cur.phase === 'measured' ? '<button class="btn primary" id="lb-keep">Manter aplicado</button><button class="btn" id="lb-revert">Reverter</button>' : ''}
         <button class="btn ghost" id="lb-abort" ${L.busy ? 'disabled' : ''}>Cancelar experimento</button></div></div>`;
   } else {
-    const q = L.q.toLowerCase(), list = S.tweaks.filter(t => !t.dup && !q || `${t.id} ${t.nome} ${t.cat}`.toLowerCase().includes(q)).slice(0, 60);
+    const q = L.q.toLowerCase(), list = S.tweaks.filter(t => (t.evidence !== 'harmful' || S.advanced || L.pick.has(t.id)) && (q ? `${t.id} ${t.nome} ${t.cat}`.toLowerCase().includes(q) : !t.dup)).slice(0, 60);
     box.innerHTML = `<div class="panel"><div class="panel-h"><h3>Novo experimento</h3><span>${L.pick.size} tweak(s) escolhido(s)</span></div>
       <p class="s">Escolha o que quer testar. Com vários, o resultado vale para o <b>conjunto</b>. Cada ajuste continua reversível.</p>
       <div class="pm-form" style="grid-template-columns:minmax(0,2fr) 160px 90px auto">

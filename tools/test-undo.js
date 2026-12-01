@@ -1,0 +1,80 @@
+// "Desfazer de verdade": roda de verdade o motor numa chave de teste do usuário (criada e apagada aqui) e num
+// registro de reversão temporário. Nenhum ajuste do catálogo é executado.
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+const e = require('../src/engine');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alchemy-undo-'));
+const K = 'HKCU\\Software\\AlchemyTweaksTest', P = 'HKCU:\\Software\\AlchemyTweaksTest';
+const isolate = `$global:StateDir = ${e.psq(dir)}; $global:RollbackStatePath = Join-Path $global:StateDir 'rollback-state.json'; Initialize-RollbackState | Out-Null`;
+const dump = `$k = Get-Item -LiteralPath '${P}'; Write-Output ('DUMP ' + ((@($k.GetValueNames()) | Sort-Object | ForEach-Object { "$_/$($k.GetValueKind($_))/" + (@($k.GetValue($_, $null, 'DoNotExpandEnvironmentNames')) -join ',') }) -join ' ; '))`;
+const setup = `Remove-Item -LiteralPath '${P}' -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -Path '${P}' -Force | Out-Null
+foreach ($v in @(@('num','DWord',5), @('max','DWord',-1), @('big','QWord',9000000000), @('txt','String','antes'), @('exp','ExpandString','%TEMP%\\x'), @('vazio','String',''), @('bin','Binary',[byte[]](1,2,255)), @('um','Binary',[byte[]](7)), @('multi','MultiString',[string[]]('a','b')), @('uma','MultiString',[string[]]('so')))) { New-ItemProperty -LiteralPath '${P}' -Name $v[0] -PropertyType $v[1] -Value $v[2] -Force | Out-Null }
+New-ItemProperty -LiteralPath '${P}' -Name '(default)' -PropertyType String -Value 'padrao antigo' -Force | Out-Null`;
+const change = `foreach ($n in 'num','max','big','txt','exp','vazio','bin','um','multi','uma','novo') { reg add '${K}' /v $n /t REG_DWORD /d 1 /f | Out-Null }
+reg add '${K}' /ve /t REG_SZ /d 'novo padrao' /f | Out-Null`;
+
+async function run(...blocks) {
+  const out = [];
+  const results = await e.runBlocks(blocks.map((script, i) => ({ id: `t${i}`, action: 'apply', script })), ev => { if (ev.type === 'out' || ev.type === 'log') out.push(ev.msg); });
+  return { results, out, dumps: out.filter(l => l.startsWith('DUMP ')) };
+}
+
+(async () => {
+  try {
+    // 1) aplicar duas vezes (a segunda já consta como aplicado) e reverter em outro processo: volta idêntico
+    const a = await run(`${isolate}\n${setup}\n${dump}`, `Start-Capture 'x' $true\n${change}`, `Start-Capture 'x' $false\n${change}\n${dump}`);
+    assert(a.results.every(r => r.ok), JSON.stringify(a.results));
+    const original = a.dumps[0];
+    assert.notStrictEqual(a.dumps[1], original);
+    const b = await run(`${isolate}\nInvoke-Revert 'x' { reg add '${K}' /v num /t REG_DWORD /d 99 /f | Out-Null }\n${dump}\nif (Get-TweakRollbackSnapshot 'auto:x') { throw 'registro nao apagado' }`);
+    assert(b.results[0].ok, `${b.results[0].error} ${b.out.join(' | ')}`);
+    assert.strictEqual(b.dumps[0], original);
+
+    // 2) já aplicado sem valor guardado: não captura (guardaria o valor ajustado); reverter usa só o script do catálogo
+    const c = await run(`${isolate}\n${setup}`, `Start-Capture 'y' $false\n${change}`, `if (Get-TweakRollbackSnapshot 'auto:y') { throw 'capturou' }\nInvoke-Revert 'y' { reg add '${K}' /v num /t REG_DWORD /d 3 /f | Out-Null }\n${dump}`);
+    assert(c.results.every(r => r.ok), JSON.stringify(c.results)); assert(/num\/DWord\/3/.test(c.dumps[0]));
+
+    // 3) dois ajustes no mesmo valor: o segundo herda o original verdadeiro
+    const d = await run(`${isolate}\n${setup}\n${dump}`, `Start-Capture 'p' $true\n${change}`, `Start-Capture 'q' $true\n${change}`, `Invoke-Revert 'q' { }\n${dump}`);
+    assert(d.results.every(r => r.ok), JSON.stringify(d.results)); assert.strictEqual(d.dumps[1], d.dumps[0]);
+
+    // 4) sem conseguir salvar o valor anterior, nada é escrito
+    const blocked = path.join(dir, 'arquivo'); fs.writeFileSync(blocked, 'x');
+    const f = await run(`${setup}\n$global:StateDir = ${e.psq(blocked)}; $global:RollbackStatePath = Join-Path $global:StateDir 's.json'; $global:RollbackState = @{}`, `Start-Capture 'z' $true\nreg add '${K}' /v num /t REG_DWORD /d 1 /f | Out-Null`, dump);
+    assert(!f.results[1].ok && /nao foi aplicado/.test(f.results[1].error), JSON.stringify(f.results[1])); assert(/num\/DWord\/5/.test(f.dumps[0]));
+
+    // 5) o erro do script de reversão aparece quando não há valor guardado
+    const g = await run(`${isolate}\nInvoke-Revert 'nada' { throw 'quebrou' }`);
+    assert(!g.results[0].ok && /quebrou/.test(g.results[0].error));
+
+    // 6) leitura (somente leitura) dos outros tipos neste Windows
+    const h = await run(`foreach ($i in @(@{Type='svc';N='SysMain'}, @{Type='task';N='Microsoft\\Windows\\Defrag\\ScheduledDefrag'}, @{Type='bcd';N='numproc'}, @{Type='mp';N='ScanScheduleDay'}, @{Type='fw';N='Private'}, @{Type='svc';N='NaoExiste123'})) { try { Write-Output ('READ ' + $i.Type + ' ' + (Get-CaptureFingerprint (Read-CaptureItem $i))) } catch { Write-Output ('FAIL ' + $i.Type + ' ' + $_) } }
+foreach ($a in @(Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -First 1)) { foreach ($t in 'dns','bind','lso') { try { Write-Output ('READ ' + $t + ' ' + (Get-CaptureFingerprint (Read-CaptureItem @{Type=$t;N=$a.Name}))) } catch { Write-Output ('FAIL ' + $t + ' ' + $_) } } }`);
+    const reads = h.out.filter(l => /^(READ|FAIL) /.test(l));
+    console.log(reads.join('\n'));
+    assert(reads.some(l => /^READ svc .*Exists=True/.test(l)) || reads.some(l => l.startsWith('FAIL')), reads.join('|'));
+
+    // 6b) tarefa agendada de verdade (de teste, criada e apagada aqui; precisa de administrador): desliga e volta
+    const T = 'AlchemyTweaksTeste';
+    const j = await run(`${isolate}\nRegister-ScheduledTask -TaskName '${T}' -Action (New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit') -Force -ErrorAction Stop | Out-Null`,
+      `Start-Capture 't' $true\nschtasks /Change /TN '${T}' /Disable 2>$null | Out-Null\nif ((Get-ScheduledTask -TaskName '${T}').State -ne 'Disabled') { throw 'nao desligou' }`,
+      `Invoke-Revert 't' { }\nif ((Get-ScheduledTask -TaskName '${T}').State -eq 'Disabled') { throw 'nao voltou' }`);
+    await run(`Unregister-ScheduledTask -TaskName '${T}' -Confirm:$false -ErrorAction SilentlyContinue`);
+    if (j.results[0].ok) assert(j.results.every(r => r.ok), JSON.stringify(j.results)); else console.log('tarefa de teste pulada (sem administrador)');
+
+    // 7) o script gerado do catálogo guarda no apply só o que ainda não consta aplicado e envolve a reversão
+    assert(/Start-Capture '01' \$true/.test(e.buildScript(['01'], 'apply')) && /Start-Capture '01' \$false/.test(e.buildScript(['01'], 'apply', { '01': 1 })) && /Invoke-Revert '01'/.test(e.buildScript(['01'], 'remove')));
+    for (const t of e.tweaks) assert(/Get-TweakRollbackSnapshot/.test(t.apply) || !/(?<!Save-)Set-TweakRollbackSnapshot\s+["']/.test(t.apply), `#${t.id} regrava o original`);
+    // todos os scripts gerados continuam sendo PowerShell válido
+    for (const action of ['apply', 'remove']) {
+      const file = path.join(dir, `${action}.ps1`); fs.writeFileSync(file, e.buildScript(e.tweaks.map(t => t.id), action), 'utf8');
+      const errors = require('child_process').execFileSync('powershell.exe', ['-NoProfile', '-Command', `$err = $null; [void][System.Management.Automation.Language.Parser]::ParseFile(${e.psq(file)}, [ref]$null, [ref]$err); $err.Count`], { encoding: 'utf8' }).trim();
+      assert.strictEqual(errors, '0', `${action}: ${errors} erro(s) de sintaxe`);
+    }
+    console.log('undo OK');
+  } finally {
+    await run(`Remove-Item -LiteralPath '${P}' -Recurse -Force -ErrorAction SilentlyContinue`);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+})().catch(err => { console.error(err); process.exitCode = 1; });

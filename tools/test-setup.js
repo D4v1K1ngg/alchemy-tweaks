@@ -8,6 +8,8 @@ const evil = s.validate(JSON.stringify({ format: s.FORMAT, version: 1, tweaks: [
 const pl = s.plan(p, { applied: { '02': 1 }, machine: { laptop: true } }), tw = pl.steps.find(x => x.id === 'tweaks').items;
 assert.strictEqual(tw.find(i => i.id === '02').state, 'applied'); assert.strictEqual(tw.find(i => i.id === '02').on, false);
 assert(pl.steps.some(x => x.id === 'restore') && pl.steps.some(x => x.id === 'apps') && pl.steps.some(x => x.id === 'gamemode'));
+const bad = s.plan(s.build({ tweaks: ['110', '140'] }), {}).steps.find(x => x.id === 'tweaks').items;
+assert.deepStrictEqual(bad.map(i => [i.id, i.on]), [['110', false], ['140', true]]);   // perigoso importado vem desligado
 console.log('setup OK');
 const d = require('../src/drivers');
 const L = d.links({ gpuVendor: 'NVIDIA', gpu: 'RTX', cpuVendor: 'AMD', cpu: 'Ryzen', model: 'X' }, { maker: 'ASUSTeK COMPUTER INC.', product: 'TUF' }).map(x => x.key);

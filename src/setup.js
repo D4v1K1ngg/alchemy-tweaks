@@ -34,6 +34,7 @@ function plan(profile, { applied = {}, machine = null } = {}) {
   const tweaks = profile.tweaks.map(id => {
     const t = byId.get(id);
     if (applied[id]) return { id, nome: t.nome, risk: t.risk, on: false, state: 'applied', why: 'Já aplicado neste PC.' };
+    if (t.evidence === 'harmful') return { id, nome: t.nome, risk: t.risk, on: false, state: 'harmful', why: 'Não recomendado: reduz segurança, diagnóstico ou compatibilidade.' };
     if (skipHw.has(id)) return { id, nome: t.nome, risk: t.risk, on: false, state: 'hw', why: `Não recomendado neste hardware: ${skipHw.get(id)}` };
     return { id, nome: t.nome, risk: t.risk, on: true, state: 'new' };
   });

@@ -3,6 +3,7 @@ const { execFileSync, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const engine = require('./engine');
+const { undoOf } = require('./tweak-details');
 const system = require('./system');
 const netdiag = require('./net');
 const usb = require('./usb');
@@ -129,7 +130,7 @@ ipcMain.handle('init', () => {
   liveTimer ||= setInterval(() => win?.webContents.send('live', system.sample()), 2000);
   let logs = [];
   try { logs = fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean); } catch {}
-  return { resume: fs.existsSync(path.join(app.getPath('userData'), 'setup-pending.json')), tweaks: engine.tweaks, profiles: engine.profiles, applied: readApplied(), admin: isAdmin(), user: require('os').userInfo().username, host: require('os').hostname(), version: app.getVersion(), logs };
+  return { resume: fs.existsSync(path.join(app.getPath('userData'), 'setup-pending.json')), tweaks: engine.tweaks.map(t => ({ ...t, undo: undoOf(t) })), profiles: engine.profiles, applied: readApplied(), admin: isAdmin(), user: require('os').userInfo().username, host: require('os').hostname(), version: app.getVersion(), logs };
 });
 ipcMain.handle('sysinfo', () => system.sysinfo());
 // leituras leves da tela inicial: placa de vídeo (nvidia-smi) e total de bytes da rede (netstat -e, local)
@@ -178,7 +179,7 @@ ipcMain.handle('run', async (_e, { ids, action, restorePoint }) => {
         writeApplied(applied);
         win?.webContents.send('progress', { phase: 'done', id: ev.id, name, ok: ev.ok, error: ev.error, applied: { ...applied } });
       }
-    });
+    }, { ...applied });
     log(fail ? 'WARN' : 'OK', `Concluido: ${ok} ok, ${fail} falha(s)`);
     return { ok, fail, applied };
   } finally { busy = false; }

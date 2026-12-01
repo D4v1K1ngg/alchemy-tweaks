@@ -16,9 +16,11 @@ function parse(text) {
 let cache = null;
 const all = () => (cache ||= Object.assign({}, ...fs.readdirSync(DIR).filter(f => f.endsWith('.md')).sort().map(f => parse(fs.readFileSync(path.join(DIR, f), 'utf8')))));
 
-// como voltar atrás vem do próprio script do ajuste, para nunca contradizer o que o app faz
-const UNDO = { previous: 'o botão Reverter devolve o valor que existia antes', default: 'o botão Reverter volta ao padrão do app, não necessariamente ao valor que você tinha', none: 'NÃO tem como desfazer pelo app' };
-const undoOf = t => (!String(t.remove || '').trim() ? 'none' : /Get-TweakRollbackSnapshot|StartupApproved/.test(t.remove) ? 'previous' : 'default');
+// como voltar atrás: o app guarda o valor anterior (data/capture.ps1), menos no que estes ajustes mudam por fora disso
+// (netsh de TCP, TRIM pelo fsutil e remoção de app)
+const PARTIAL = new Set(['17', '18', '46', '64', '72', '104']);
+const UNDO = { previous: 'o botão Reverter devolve o valor que existia antes (se foi aplicado antes da versão 5.15, volta ao padrão)', default: 'o botão Reverter não recupera tudo: parte volta ao padrão, não necessariamente ao que você tinha', none: 'NÃO tem como desfazer pelo app' };
+const undoOf = t => (!String(t.remove || '').trim() ? 'none' : PARTIAL.has(t.id) ? 'default' : 'previous');
 
 function text(t) {
   const d = all()[t.id]; if (!d) return '';

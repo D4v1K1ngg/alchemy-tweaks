@@ -6,22 +6,27 @@ const RISK_ORDER = ['ALTO RISCO', 'EXPERIMENTAL', 'MODERADO', 'BAIXO RISCO'];
 
 // selecao e filtros sobrevivem a troca de pagina
 const T = { cat: 'all', filter: 'all', q: '', sel: new Set(), busy: false, status: {}, all: false };
-// ocultos por padrao: repetidos, sem efeito e nao recomendados (a busca, os filtros e o que ja esta aplicado continuam aparecendo)
-const hidden = t => (t.dup || t.evidence === 'none' || t.evidence === 'harmful') && !S.applied[t.id];
-const listed = () => S.tweaks.filter(t => T.all || !hidden(t));
+// ocultos por padrao: repetidos e sem efeito (a busca, os filtros e o que ja esta aplicado continuam aparecendo)
+const hidden = t => (t.dup || t.evidence === 'none') && !S.applied[t.id];
+// os perigosos (nao recomendados) so existem com "avancados" ligado, ou quando ja aplicados (para reverter), ou abertos pelo numero
+const dangerous = t => t.evidence === 'harmful';
+const allowed = t => !dangerous(t) || S.advanced || !!S.applied[t.id] || T.peek === t.id;
+const listed = () => S.tweaks.filter(t => allowed(t) && (T.all || !hidden(t)));
+const UNDO = { previous: 'Reverter devolve o valor que existia antes (o que foi aplicado antes da versão 5.15 volta ao padrão).', default: 'Reverter não recupera tudo: parte volta ao padrão.', none: 'Não tem como desfazer.' };
 const byId = id => S.tweaks.find(t => t.id === id);
 let root;
 
 function visible() {
   const q = T.q.trim().toLowerCase();
-  return (q || T.filter !== 'all' ? S.tweaks : listed()).filter(t => {
+  return (q || T.filter !== 'all' ? S.tweaks.filter(allowed) : listed()).filter(t => {
     if (T.cat !== 'all' && t.cat !== T.cat) return false;
     if (T.filter === 'applied' && !S.applied[t.id]) return false;
     if (T.filter === 'selected' && !T.sel.has(t.id)) return false;
     if (RISK[T.filter] && t.risk !== T.filter) return false;
-    return !q || `${t.id} ${t.nome} ${t.desc} ${t.risk} ${t.riskMsg} ${t.benefit}`.toLowerCase().includes(q);
+    return matches(t, q);
   });
 }
+const matches = (t, q) => !q || `${t.id} ${t.nome} ${t.desc} ${t.risk} ${t.riskMsg} ${t.benefit}`.toLowerCase().includes(q);
 
 function cardFor(t) {
   const [rc, rl] = RISK[t.risk] || ['r-mod', t.risk];
@@ -30,7 +35,7 @@ function cardFor(t) {
   c.innerHTML = `<div class="info">
       <div class="row"><span class="name">${esc(t.nome)}</span>${t.risk === 'BAIXO RISCO' ? '' : `<span class="badge ${rc}">${rl}</span>`}${EVID[t.evidence] ? `<span class="badge ${EVID[t.evidence][0]}" title="${esc(t.evidenceNote)}">${EVID[t.evidence][1]}</span>` : ''}${S.applied[t.id] ? '<span class="badge applied">Aplicado</span>' : ''}${t.dup ? `<span class="badge ev-none">Repetido do #${t.dup}</span>` : ''}</div>
       <p class="desc">${esc(t.desc)}</p>
-      <div class="more"><div><b>Risco (${rl.toLowerCase()}):</b> ${esc(t.riskMsg)}</div><div style="margin-top:4px"><b>Benefício:</b> ${esc(t.benefit)}</div>${t.evidenceNote ? `<div style="margin-top:4px"><b>Evidência:</b> ${esc(t.evidenceNote)}</div>` : ''}<div class="s" style="margin-top:4px">Tweak #${t.id}</div><div class="btnrow" style="margin-top:6px">${aiButton(`Para que serve o ajuste #${t.id} e vale a pena no meu PC?`, 'Perguntar à IA')}</div></div>
+      <div class="more"><div><b>Risco (${rl.toLowerCase()}):</b> ${esc(t.riskMsg)}</div><div style="margin-top:4px"><b>Benefício:</b> ${esc(t.benefit)}</div>${t.evidenceNote ? `<div style="margin-top:4px"><b>Evidência:</b> ${esc(t.evidenceNote)}</div>` : ''}<div style="margin-top:4px"><b>Desfazer:</b> ${UNDO[t.undo] || ''}</div><div class="s" style="margin-top:4px">Tweak #${t.id}</div><div class="btnrow" style="margin-top:6px">${aiButton(`Para que serve o ajuste #${t.id} e vale a pena no meu PC?`, 'Perguntar à IA')}</div></div>
     </div><button class="expand" title="Detalhes">⌄</button><span class="switch" role="switch"></span>`;
   c.querySelector('.expand').onclick = e => { e.stopPropagation(); c.classList.toggle('open'); };
   c.onclick = () => { if (T.busy) return; toggle(t.id); c.classList.toggle('sel', T.sel.has(t.id)); updateBar(); };
@@ -45,7 +50,16 @@ function renderList() {
   const items = visible();
   if (!items.length) list.append(el('div', 'empty', 'Nenhum tweak encontrado.'));
   items.forEach(t => list.append(cardFor(t)));
+  const q = T.q.trim().toLowerCase(), kept = q ? S.tweaks.filter(t => !allowed(t) && matches(t, q)).length : 0;
+  if (kept) list.append(el('div', 'empty', `${kept} ajuste(s) não recomendado(s) ficaram de fora desta busca. Para vê-los, use “Mostrar avançados”.`));
   $('#tw-title', root).textContent = (T.cat === 'all' ? 'Tweaks' : T.cat) + ` · ${items.length}`;
+}
+
+async function toggleAdvanced() {
+  if (!S.advanced && !(await confirmModal('Mostrar ajustes não recomendados?', '<p>São ajustes que <b>reduzem segurança, diagnóstico ou compatibilidade</b> sem ganho que compense. Não entram em perfis nem no Check-up.</p><p class="s">Aparecem até você fechar o app ou ocultar de novo.</p>', 'Mostrar'))) return;
+  S.advanced = !S.advanced;
+  if (!S.advanced) { T.peek = null; S.tweaks.filter(t => dangerous(t) && !S.applied[t.id]).forEach(t => T.sel.delete(t.id)); }
+  if (root?.isConnected) { renderSide(); renderList(); updateBar(); }
 }
 
 function renderSide() {
@@ -57,7 +71,9 @@ function renderSide() {
   const cats = $('#tw-cats', root); cats.replaceChildren(nav('Todos', base.length, T.cat === 'all', () => { T.cat = 'all'; renderSide(); renderList(); }));
   CATS.forEach(k => cats.append(nav(k, counts[k] || 0, T.cat === k, () => { T.cat = k; renderSide(); renderList(); })));
   const more = nav(T.all ? 'Ocultar extras' : `Mostrar mais ${S.tweaks.filter(hidden).length}`, null, false, () => { T.all = !T.all; renderSide(); renderList(); });
-  more.classList.add('more-pill'); more.title = 'Repetidos, sem efeito comprovado e não recomendados'; cats.append(more);
+  more.classList.add('more-pill'); more.title = 'Repetidos e sem efeito comprovado'; cats.append(more);
+  const adv = nav(S.advanced ? 'Ocultar avançados' : `Mostrar avançados (${S.tweaks.filter(dangerous).length})`, null, false, toggleAdvanced);
+  adv.classList.add('more-pill'); adv.title = 'Ajustes não recomendados: reduzem segurança, diagnóstico ou compatibilidade'; cats.append(adv);
 
   // filtro: um unico seletor (era uma fileira de 10 botoes que quebrava em duas linhas)
   const f = $('#tw-filter', root), opt = (v, l) => `<option value="${v}"${T.filter === v ? ' selected' : ''}>${esc(l)}</option>`;
@@ -99,11 +115,13 @@ async function run(action) {
   const ids = [...T.sel].sort((a, b) => a - b);
   const risky = ids.map(byId).filter(t => t.risk === 'ALTO RISCO' || t.risk === 'EXPERIMENTAL');
   if (action === 'apply') {
+    const bad = ids.map(byId).filter(dangerous), stuck = ids.map(byId).filter(t => t.undo !== 'previous');
+    if (bad.length && !(await confirmModal('Isto não é recomendado', `<p>Você marcou <b>${bad.length}</b> ajuste(s) que pioram o PC em troca de pouco ou nada:</p><ul>${bad.map(t => `<li><b>#${t.id} ${esc(t.nome)}</b> — ${esc(t.riskMsg)}</li>`).join('')}</ul>`, 'Continuar mesmo assim'))) return;
     const body = `<p>Você vai aplicar <b>${ids.length}</b> tweak(s) no sistema.</p>` + (risky.length
       ? `<p style="color:var(--r-exp)">Inclui ${risky.length} item(ns) de risco alto/experimental:</p><ul>${risky.map(t => `<li><b>${esc(t.nome)}</b> — ${esc(t.riskMsg)}</li>`).join('')}</ul>` : '')
-      + `<p>Todos podem ser revertidos depois pelo botão <b>Reverter</b>.</p>`;
+      + (stuck.length ? `<p>Sem volta completa:</p><ul>${stuck.map(t => `<li><b>#${t.id} ${esc(t.nome)}</b> — ${t.undo === 'none' ? 'não tem como desfazer' : 'parte volta só ao padrão'}</li>`).join('')}</ul><p>Nos demais, o app guarda o valor atual para o botão <b>Reverter</b>.</p>` : `<p>O app guarda os valores atuais antes de mudar: o botão <b>Reverter</b> devolve o que você tinha.</p>`);
     if (!(await confirmModal('Aplicar tweaks?', body, 'Aplicar'))) return;
-  } else if (!(await confirmModal('Reverter tweaks?', `<p>Reverter <b>${ids.length}</b> tweak(s) selecionado(s) aos valores originais.</p>`, 'Reverter'))) return;
+  } else if (!(await confirmModal('Reverter tweaks?', `<p>Reverter <b>${ids.length}</b> tweak(s) selecionado(s).</p><p class="s">O app devolve o valor guardado antes de aplicar. O que foi aplicado antes da versão 5.15 volta ao padrão.</p>`, 'Reverter'))) return;
 
   const verb = action === 'apply' ? 'Aplicando' : 'Revertendo';
   RUN = { verb, total: ids.length, done: 0, fails: [] };
@@ -148,7 +166,8 @@ Pages.tweaks = {
         <button id="btnRevert" class="btn" disabled>Reverter</button><button id="btnApply" class="btn primary" disabled>Aplicar</button>
       </div></div>`;
     if (params.profile) applyProfile(params.profile, true);
-    if (params.select) { T.sel = new Set(params.select); T.cat = 'all'; T.filter = 'selected'; toast(`${T.sel.size} tweaks de rede selecionados — revise e clique em Aplicar`); }
+    if (params.select) { T.sel = new Set(params.select.filter(id => byId(id) && allowed(byId(id)))); T.cat = 'all'; T.filter = 'selected'; toast(`${T.sel.size} tweaks de rede selecionados — revise e clique em Aplicar`); }
+    T.peek = params.focus || null;
     if (params.focus) { T.cat = 'all'; T.filter = 'all'; T.q = ''; }
     if (params.focus && byId(params.focus) && hidden(byId(params.focus))) T.all = true;
     renderSide(); renderList(); updateBar();

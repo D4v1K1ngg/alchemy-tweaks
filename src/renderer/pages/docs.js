@@ -25,7 +25,7 @@ function paint() {
       <div class="doc-b">
         <div class="doc-cols"><div><h4>Risco</h4><p>${esc(t.riskMsg)}</p></div><div><h4>Benefício esperado</h4><p>${esc(t.benefit)}</p></div></div>
         ${t.evidenceNote ? `<h4>Evidência</h4><p>${esc(t.evidenceNote)}</p>` : ''}<h4>O que é executado ao aplicar</h4><pre>${esc(clean(t.apply))}</pre>
-        <h4>O que é executado ao reverter</h4><pre>${esc(clean(t.remove))}</pre>
+        <h4>O que é executado ao reverter (depois, o app devolve os valores que guardou antes de aplicar)</h4><pre>${esc(clean(t.remove))}</pre>
       </div>`);
     c.querySelector('.doc-h').onclick = e => { if (e.target.closest('[data-go]')) return; D.open.has(t.id) ? D.open.delete(t.id) : D.open.add(t.id); c.classList.toggle('open'); };
     c.querySelector('[data-go]').onclick = () => go('tweaks', { focus: t.id });

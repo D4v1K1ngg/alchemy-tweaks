@@ -133,7 +133,7 @@ function createCheckup(deps) {
           seen.add(ev.id);
           if (ev.ok) { applied[ev.id] = Date.now(); deps.saveApplied(applied); }
           done(i, ev.ok, ev.error, ev.ok && i.undo !== 'none' ? { undo: { type: 'tweak', id: ev.id } } : {});
-        });
+        }, { ...applied });
         for (const i of tw) if (!seen.has(i.ref)) done(i, false, 'o Windows não devolveu resultado');
       }
       for (const i of [...of('startup'), ...of('bloat')]) {

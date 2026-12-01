@@ -38,6 +38,11 @@ function Invoke-AlchemyNativeCommand {
 # Ao sombrear os nomes, falhas deixam de passar silenciosamente pelos scriptblocks.
 function reg {
     param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Arguments)
+    if ($global:CaptureId -and $Arguments.Count -gt 1 -and ($Arguments[0] -ieq 'add' -or $Arguments[0] -ieq 'delete')) {
+        $at = -1
+        for ($i = 2; $i -lt $Arguments.Count; $i++) { if ($Arguments[$i] -ieq '/v' -or $Arguments[$i] -ieq '/ve') { $at = $i; break } }
+        if ($at -ge 0) { Add-Capture -Type 'reg' -Path $Arguments[1] -Name $(if ($Arguments[$at] -ieq '/ve') { '' } else { $Arguments[$at + 1] }) }
+    }
     Invoke-AlchemyNativeCommand -FilePath "reg.exe" -Arguments $Arguments
 }
 
@@ -49,6 +54,8 @@ function bcdedit {
         # Idempotencia: remover um valor inexistente nao deve quebrar a reversao.
         $successCodes = @(0, 1)
     }
+
+    if ($global:CaptureId -and $Arguments.Count -gt 2 -and $Arguments[0] -ieq "/set") { Add-Capture -Type 'bcd' -Name $Arguments[$Arguments.Count - 2] }
 
     Invoke-AlchemyNativeCommand -FilePath "bcdedit.exe" -Arguments $Arguments -SuccessExitCodes $successCodes
 }
@@ -108,7 +115,9 @@ function Save-RollbackState {
         $plain = ConvertTo-PlainObject -InputObject $global:RollbackState
         $json  = $plain | ConvertTo-Json -Depth 10
         Set-Content -Path $global:RollbackStatePath -Value $json -Encoding UTF8 -EA Stop
+        $global:RollbackSaved = $true
     } catch {
+        $global:RollbackSaved = $false
         Write-Log "WARN" "Falha ao salvar estado de reversao: $_"
     }
 }
@@ -150,6 +159,12 @@ function Set-TweakRollbackSnapshot {
     if (-not ($global:RollbackState -is [hashtable])) { $global:RollbackState = @{} }
     $global:RollbackState[$Id] = ConvertTo-PlainObject -InputObject $Data
     Save-RollbackState
+}
+
+# guarda o original uma unica vez: reaplicar um ajuste nao pode trocar o original pelo valor ja ajustado
+function Save-OriginalSnapshot {
+    param([string]$Id, [hashtable]$Data)
+    if (-not (Get-TweakRollbackSnapshot $Id)) { Set-TweakRollbackSnapshot $Id $Data }
 }
 
 function Get-TweakRollbackSnapshot {

@@ -8,6 +8,7 @@ const Pages = {};           // nome -> { title, icon, render(root, params), dest
 let go = () => {};          // definido pelo app.js
 
 const ICONS = {
+  update: '<path d="M20 12a8 8 0 1 1-2.400-5.700M20 4v4h-4M12 8v8M8.500 12.500 12 16l3.500-3.500"/>',
   spark: '<path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.500 15.500l.7 1.8 1.800.7-1.800.7-.7 1.8-.7-1.8-1.800-.7 1.800-.7z"/>',
   home: '<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   tweaks: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',

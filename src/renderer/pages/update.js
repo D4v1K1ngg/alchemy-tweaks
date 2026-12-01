@@ -38,6 +38,7 @@ async function install() {
 window.api.up.onProgress(p => { U.text = p.text; const t = $('#bannerUpdateText'); if (t && !$('#updateBanner').hidden) t.textContent = p.text; paint(); });
 // faixa no topo quando há versão nova
 window.api.up.onAvailable(info => {
+  document.querySelector('.nav-item[data-sec="Atualizações"]')?.classList.add('has-new');
   U.info = info; $('#updateBanner').hidden = false; $('#bannerUpdateText').textContent = `A versão ${info.version} está disponível.`;
   paint();
 });
@@ -50,7 +51,7 @@ addEventListener('DOMContentLoaded', async () => {
 });
 
 Pages.update = {
-  title: 'Atualizações', icon: 'apps',
+  title: 'Atualizações', icon: 'update',
   async render(r) {
     root = r;
     r.innerHTML = '<div class="nw"><div class="page-head"><h1>Atualizações</h1><span class="sub-note">Versões publicadas no GitHub; baixar e instalar só no seu clique</span></div><div id="up-body"></div></div>';

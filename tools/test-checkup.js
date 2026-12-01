@@ -32,7 +32,7 @@ const C = require('../src/checkup'), junk = require('../src/junk'), eng = requir
   const pf = ai.planFacts(shown);
   assert(/nota 80 de 100; 1 item\(ns\) crítico\(s\) e 1 de atenção/.test(pf) && /NÃO conseguiu verificar: Atualizações/.test(pf) && /apagar não tem volta/.test(pf) && pf.length < 6000);
   assert(/NÃO dá para desfazer/.test(ai.itemFacts(p.items.find(i => i.key === 'clean:temp'), null, machine)));
-  assert(/O que faz: /.test(ai.itemFacts(checked[0], eng.byId.get(checked[0].ref), machine)));
+  assert(/O que faz: .*Pontos bons: .*Riscos e pontos ruins: .*Voltar atrás: /.test(ai.itemFacts(checked[0], eng.byId.get(checked[0].ref), machine)));
   const rf = ai.resultFacts({ results: [{ title: 'A', ok: true }, { title: 'B', ok: false, msg: 'x' }], compare: { score: [80, 80], critical: [1, 1], warn: [1, 1], resolved: [], added: [], bench: [{ label: 'CPU', verdict: 'same' }] }, manual: p.manual, notes: [], freed: 0 });
   assert(/1 falharam: B/.test(rf) && /Nenhuma pendência do diagnóstico foi resolvida/.test(rf) && /CPU praticamente igual/.test(rf));
   const K = require('../src/consultant-knowledge');

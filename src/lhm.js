@@ -81,19 +81,21 @@ function parse(out) {
 }
 
 // ---- leitura continua (pagina Hardware): um processo vive enquanto houver quem use ----
-let proc = null, last = null, users = 0;
+let proc = null, last = null, users = 0, runs = 0;
 function start() {
   users++;
   if (proc || !installed()) return;
-  const file = path.join(os.tmpdir(), `alchemy-lhm-loop-${process.pid}.ps1`);
+  // arquivo proprio por processo: o fim de um antigo nao pode apagar o script nem derrubar a referencia do novo
+  const file = path.join(os.tmpdir(), `alchemy-lhm-loop-${process.pid}-${++runs}.ps1`);
   fs.writeFileSync(file, '﻿' + SCRIPT(true), 'utf8');
-  proc = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true });
+  const mine = proc = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { windowsHide: true });
   let buf = '';
-  proc.stdout.on('data', d => { buf += d; const lines = buf.split(/\r?\n/); buf = lines.pop(); for (const l of lines) if (l.trim()) last = parse(l); });
-  proc.on('close', () => { proc = null; fs.unlink(file, () => {}); });
+  mine.stdout.on('data', d => { if (proc !== mine) return; buf += d; const lines = buf.split(/\r?\n/); buf = lines.pop(); for (const l of lines) if (l.trim()) last = parse(l); });
+  mine.on('close', () => { if (proc === mine) proc = null; fs.unlink(file, () => {}); });
 }
-function stop() { users = Math.max(0, users - 1); if (!users && proc) { proc.kill(); proc = null; } }
-const stopAll = () => { users = 0; if (proc) { proc.kill(); proc = null; } };
+function stop() { users = Math.max(0, users - 1); if (!users) stopAll(); }
+// parado: a leitura antiga não vale mais (a tela mostra "lendo" até chegar uma nova)
+function stopAll() { users = 0; if (proc) { proc.kill(); proc = null; last = null; } }
 const current = () => (!installed() ? { available: false, reason: 'Componente de sensores avançados não instalado (rode: npm run get-sensors).' } : last || { available: false, pending: true, reason: 'Iniciando os sensores…' });
 
 const setSnapshot = snap => { last = snap; };   // a leitura unica do diagnostico alimenta o mesmo cache

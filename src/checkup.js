@@ -4,13 +4,13 @@
 const fs = require('fs');
 const diagmod = require('./diagnostics');
 const ai = require('./checkup-ai');
+const { undoOf } = require('./tweak-details');
 
 // só estes vêm marcados: baixo risco, ganho comprovado, reversíveis e sem mudar o jeito de usar o PC
 const SAFE = new Set(['18', '101', '140', '141', '143', '144', '146']);
 const KEEP = 10;
 const gb = b => (b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(b / 2 ** 20))} MB`);
 
-const undoOf = t => (!String(t.remove || '').trim() ? 'none' : /Get-TweakRollbackSnapshot|StartupApproved/.test(t.remove) ? 'previous' : 'default');
 
 // ---------- plano (função pura) ----------
 function plan({ report, applied = {}, tweaks, startup = [], bloat = [], apps = [], junk = [], verify = null, advice = [] }) {

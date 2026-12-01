@@ -236,3 +236,20 @@
 .cs-msg span.cs-gen { text-decoration: underline dotted var(--gold); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .cs-msg span.cs-bad { padding: 1px 3px; border-radius: 5px; background: #ef444424; text-decoration: underline wavy #ef4444; text-underline-offset: 4px; }
 .modal-actions .btn[hidden] { display: none; }
+
+/* diagnóstico: parte de baixo enxuta */
+.dg-block { margin-top: 14px; padding: 14px 18px; }
+.dg-changed { margin: 14px 4px 0; font-size: 12.5px; color: var(--ds-card-muted); } .dg-changed .res { color: var(--r-baixo); } .dg-changed .new { color: var(--r-exp); }
+.dg-row { border-top: 1px solid var(--ds-card-line); } .dg-block .panel-h { margin-bottom: 6px; }
+.dg-row summary { display: flex; align-items: center; gap: 12px; padding: 11px 0; cursor: pointer; list-style: none; } .dg-row summary::-webkit-details-marker, .dg-fold summary::-webkit-details-marker { display: none; }
+.dg-row summary > i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--r-baixo); } .dg-row.critical summary > i { background: var(--r-alto); } .dg-row.warn summary > i { background: var(--r-exp); } .dg-row.info summary > i { background: var(--cyan); }
+.dg-row summary > div { flex: 1; min-width: 0; } .dg-row summary b { display: block; font-size: 13.5px; } .dg-row summary span { display: block; font-size: 12px; color: var(--ds-card-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-row[open] summary span { display: none; } .dg-row summary em { font-style: normal; font-size: 11px; color: var(--ds-card-muted); } .dg-act { flex: none; }
+.dg-row summary::after, .dg-fold summary::after { content: "›"; flex: none; width: 12px; text-align: center; font-size: 16px; color: var(--ds-card-muted); transition: transform .15s; } .dg-row[open] > summary::after, .dg-fold[open] > summary::after { transform: rotate(90deg); }
+.dg-more { padding: 0 24px 12px 21px; } .dg-more p { margin: 0 0 6px; font-size: 12.5px; color: var(--ds-card-muted); line-height: 1.55; } .dg-more p b { color: var(--ds-card-text); }
+.dg-folds { padding-top: 2px; padding-bottom: 2px; }
+.dg-fold + .dg-fold { border-top: 1px solid var(--ds-card-line); }
+.dg-fold > summary { display: flex; align-items: center; gap: 12px; padding: 13px 0; cursor: pointer; list-style: none; } .dg-fold > summary b { font-size: 14px; } .dg-fold > summary span { flex: 1; font-size: 12px; color: var(--ds-card-muted); }
+.dg-fold > div { padding-bottom: 10px; }
+.nav-item.has-new { position: relative; } .nav-item.has-new::before { content: ""; position: absolute; left: 28px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+

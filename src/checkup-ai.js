@@ -1,5 +1,6 @@
 // Texto da IA no Check-up. O código decide, calcula e ordena; o modelo só explica em linguagem simples o que
 // recebe aqui. Parte sem efeitos: os fatos e as instruções (testáveis sem o modelo).
+const details = require('./tweak-details');
 const SECTION = { safe: 'recomendados', tweaks: 'ajustes que o dono decide', clean: 'limpeza', startup: 'programas na inicialização', bloat: 'apps pré-instalados', apps: 'atualizações de programas', repair: 'reparos do Windows' };
 const UNDO = { previous: 'dá para desfazer (volta ao que era)', default: 'dá para reverter, mas volta ao padrão e não necessariamente ao valor antigo', none: 'NÃO dá para desfazer' };
 const SEV = { critical: 'crítico', warn: 'atenção', info: 'informativo' };
@@ -48,7 +49,9 @@ function resultFacts(s) {
 
 function itemFacts(item, tweak, machine) {
   const lines = [`Item: ${item.title}`, `Grupo no plano: ${SECTION[item.section] || item.section}. ${item.checked ? 'O app já o deixa marcado.' : 'Não vem marcado: o dono decide.'}`, `Desfazer: ${UNDO[item.undo]}.`, `Motivo apontado pelo app: ${cut(item.why, 400)}`];
-  if (tweak) lines.push(`O que faz: ${tweak.desc}`, `Benefício esperado: ${tweak.benefit}`, `Risco ${tweak.risk.toLowerCase()}: ${tweak.riskMsg}`, tweak.evidenceNote ? `Evidência: ${tweak.evidenceNote}` : tweak.evidence === 'small' ? 'Evidência: ganho pequeno.' : 'Evidência: efeito comprovado.');
+  const full = tweak && details.text(tweak);
+  if (full) lines.push(`Risco ${tweak.risk.toLowerCase()}. ${full}`, tweak.evidence === 'real' ? 'Evidência: efeito comprovado.' : tweak.evidence === 'small' ? 'Evidência: ganho pequeno.' : 'Evidência: sem efeito comprovado ou não recomendado.');
+  else if (tweak) lines.push(`O que faz: ${tweak.desc}`, `Benefício esperado: ${tweak.benefit}`, `Risco ${tweak.risk.toLowerCase()}: ${tweak.riskMsg}`, tweak.evidenceNote ? `Evidência: ${tweak.evidenceNote}` : tweak.evidence === 'small' ? 'Evidência: ganho pequeno.' : 'Evidência: efeito comprovado.');
   if (item.section === 'repair') lines.push('Vale a pena neste caso: SIM. A verificação encontrou o problema e este reparo é a correção indicada pelo app.');
   if (item.section === 'safe') lines.push('Vale a pena neste caso: o app recomenda, por ser de baixo risco, com ganho comprovado e com volta.');
   if (machine) lines.push(`Este PC: ${machine.type}; ${String(machine.cpu).trim()}; ${machine.gpu}; ${machine.ramGB} GB de RAM; sistema em ${machine.sysMedia}.`);

@@ -1,7 +1,7 @@
 (() => {
 // Início: painel com cartões (estado do PC e atalhos), uso ao vivo, e o resumo de ajustes, nota e atividade.
 // Tudo vem de medições reais do app; sem dado, o cartão diz que não há.
-const H = { d: null, gpu: null, cpuTemp: null, net: [], last: null, speed: null, metric: 'cpu', gpuHist: [], profile: null, tab: 'diag', range: 7, mode: 'bars' };
+const H = { d: null, gpu: null, cpuTemp: null, cpuPending: false, watching: false, net: [], last: null, speed: null, metric: 'cpu', gpuHist: [], profile: null, tab: 'diag', range: 7, mode: 'bars' };
 let root, timer;
 const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
@@ -25,7 +25,8 @@ function device(kind) {
   const sys = S.sys, g = H.gpu?.available ? H.gpu : null;
   const temp = kind === 'cpu' ? H.cpuTemp : g?.temp, use = kind === 'cpu' ? S.live?.cpu : g?.util;
   const hot = temp != null && temp >= (kind === 'cpu' ? 90 : 83);
-  return `<div class="ds-dev-top"><div><h3>${kind === 'cpu' ? 'Processador' : 'Placa de vídeo'}</h3><small>${esc((kind === 'cpu' ? sys?.cpu : sys?.gpu || g?.name) || 'lendo…')}</small>${temp == null ? dotRow('off', 'Sem leitura de temperatura') : dotRow(hot ? 'warn' : 'ok', hot ? 'Quente' : 'Normal')}</div>
+  const waiting = kind === 'cpu' ? H.cpuPending : !H.gpu;
+  return `<div class="ds-dev-top"><div><h3>${kind === 'cpu' ? 'Processador' : 'Placa de vídeo'}</h3><small>${esc((kind === 'cpu' ? sys?.cpu : sys?.gpu || g?.name) || 'lendo…')}</small>${temp == null ? dotRow('off', waiting ? 'Lendo a temperatura…' : 'Sem leitura de temperatura') : dotRow(hot ? 'warn' : 'ok', hot ? 'Quente' : 'Normal')}</div>
     ${Dash.arc(temp, 100, temp == null ? '—' : `${Math.round(temp)}°`, 'Celsius')}<span class="ds-chev">${CHEV}</span></div>${meter(`ds-${kind}`, use)}`;
 }
 
@@ -140,7 +141,7 @@ async function load() {
 // placa de vídeo e rede: só enquanto o Início está na tela
 async function poll() {
   const [g, b] = await Promise.all([window.api.dash.gpu(), window.api.dash.bytes()]);
-  H.gpu = g.gpu; H.cpuTemp = g.cpuTemp;
+  H.gpu = g.gpu; H.cpuTemp = g.cpuTemp; H.cpuPending = g.cpuPending;
   if (g.gpu?.available && g.gpu.util != null) H.gpuHist = [...H.gpuHist, g.gpu.util].slice(-40);
   if (b) {
     const s = H.last ? (b.at - H.last.at) / 1000 : 0, down = s ? (b.down - H.last.down) / s : -1, up = s ? (b.up - H.last.up) / s : -1;
@@ -149,6 +150,16 @@ async function poll() {
   }
   part('ds-dev-cpu', device('cpu')); part('ds-dev-gpu', device('gpu')); part('ds-netcard', netCard()); part('ds-usage', usageCard());
 }
+
+// sensores e leituras só enquanto o Início está na tela e a janela visível (nada rodando com o app minimizado)
+function watch(on) {
+  if (on === H.watching) return;
+  H.watching = on; clearInterval(timer);
+  if (!on) return void window.api.hw.sensorsStop();
+  window.api.hw.sensorsStart(); H.last = null; poll(); timer = setInterval(poll, 3000);
+}
+const visibility = () => { if (root) watch(!document.hidden); };
+document.addEventListener('visibilitychange', visibility);
 
 function live() {
   const l = S.live; if (!root?.isConnected || !l) return;
@@ -181,10 +192,10 @@ Pages.home = {
   title: 'Início', icon: 'home',
   render(r) {
     const first = root !== r; root = r;
-    if (first) { r.addEventListener('click', click); load(); poll(); clearInterval(timer); timer = setInterval(poll, 3000); }
+    if (first) { r.addEventListener('click', click); load(); watch(!document.hidden); }
     paint();
   },
   onLive: live,
-  destroy() { clearInterval(timer); root = null; },
+  destroy() { watch(false); root = null; },
 };
 })();

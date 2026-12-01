@@ -1,6 +1,6 @@
 # Alchemy Tweaks (Electron)
 
-**Baixar:** [versão mais nova](https://github.com/D4v1K1ngg/alchemy-tweaks/releases/latest). O `Setup` se atualiza pelo próprio app (Ajuda → Atualizações); o `Portatil` não. Os executáveis não são assinados, então o Windows pode avisar antes de abrir.
+**Baixar:** [versão mais nova](https://github.com/D4v1K1ngg/alchemy-tweaks/releases/latest). O `Setup` se atualiza pelo próprio app (aba Atualizações); o `Portatil` não. Os executáveis não são assinados, então o Windows pode avisar antes de abrir.
 
 **Publicar uma versão:** suba a versão no `package.json`, escreva a entrada em `data/novidades.json`, faça o commit e envie a tag `vX.Y.Z`.
 

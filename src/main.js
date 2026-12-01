@@ -61,7 +61,7 @@ function createWindow() {
     if (overlay?.enabled || recorder?.busy || recorder?.settings.keepInTray) { e.preventDefault(); win.hide(); releaseWindow(); }
     else if (gm?.settings.enabled) { e.preventDefault(); win.hide(); }
   });
-  const mine = win; win.on('closed', () => { if (win === mine) win = null; });
+  const mine = win; win.on('closed', () => { if (win === mine) { win = null; lhmod.stopAll(); } });   // sem tela, ninguém lê os sensores
 }
 let inTray = false;
 async function releaseWindow() {
@@ -133,7 +133,7 @@ ipcMain.handle('init', () => {
 });
 ipcMain.handle('sysinfo', () => system.sysinfo());
 // leituras leves da tela inicial: placa de vídeo (nvidia-smi) e total de bytes da rede (netstat -e, local)
-ipcMain.handle('dash:gpu', async () => ({ gpu: await sensors.gpu(), cpuTemp: lhmod.current().cpu?.temp ?? null }));
+ipcMain.handle('dash:gpu', async () => { const now = lhmod.current(); return { gpu: await sensors.gpu(), cpuTemp: now.cpu?.temp ?? null, cpuPending: !!now.pending }; });
 ipcMain.handle('dash:bytes', () => new Promise(res => require('child_process').execFile('netstat.exe', ['-e'], { windowsHide: true, timeout: 4000 }, (e, out) => {
   const m = !e && String(out).match(/^Bytes\s+(\d+)\s+(\d+)/im); res(m ? { at: Date.now(), down: Number(m[1]), up: Number(m[2]) } : null);
 })));

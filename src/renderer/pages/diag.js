@@ -2,7 +2,7 @@
 const SEV = { critical: ['Crítico', 'r-alto'], warn: ['Alerta', 'r-exp'], info: ['Info', 'applied'], ok: ['OK', 'r-baixo'] };
 const AREA_ICON = { perf: '⚡', disk: '💾', stab: '🛡', drv: '🖥', win: '🪟', proc: '📊', sec: '🔒', net: '🌐', hw: '🌡', mem: '🧠' };
 const AREA_NAME = { perf: 'Desempenho', disk: 'Armazenamento', stab: 'Estabilidade', drv: 'Drivers e vídeo', win: 'Windows', proc: 'Processos', sec: 'Segurança', net: 'Rede', hw: 'Hardware', mem: 'Memória' };
-const D = { res: null, prev: null, changes: null, hist: [], showRec: false, q: '', open: new Set(), closed: new Set(), running: false, done: {}, machine: null, filter: 'issues', area: 'all', error: null, areaRes: {}, stage: null, timer: null, backendDone: false, pendingRes: null };
+const D = { res: null, prev: null, changes: null, hist: [], open: new Set(), running: false, done: {}, machine: null, area: 'all', error: null, areaRes: {}, stage: null, timer: null, backendDone: false, pendingRes: null };
 let root;
 
 const scoreColor = s => (s >= 85 ? 'var(--r-baixo)' : s >= 65 ? 'var(--r-mod)' : s >= 40 ? 'var(--r-exp)' : 'var(--r-alto)');
@@ -20,7 +20,6 @@ function fixButton(f) {
 
 // ganho esperado x esforco: critico vence alerta; com correcao automatica (tweak) vem antes de correcao manual
 const rank = f => (f.sev === 'critical' ? 100 : f.sev === 'warn' ? 50 : 0) + (f.fix?.type === 'tweak' ? 20 : f.fix ? 10 : 0);
-const isOpen = f => (D.open.has(f.id) ? true : D.closed.has(f.id) ? false : f.sev === 'critical' || f.sev === 'warn');
 const ago = iso => { const m = Math.max(0, (Date.now() - new Date(iso)) / 60000); return m < 2 ? 'agora há pouco' : m < 60 ? `há ${Math.round(m)} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} dia(s)`; };
 function firstPanel(r) {
   const top = r.findings.filter(f => f.sev === 'critical' || f.sev === 'warn').sort((a, b) => rank(b) - rank(a)).slice(0, 3);
@@ -97,7 +96,7 @@ function stageTick() {
 
 function stageEnd() {
   clearInterval(D.timer); D.timer = null; const r = D.pendingRes; D.pendingRes = null; D.running = false; D.stage = null;
-  if (r) { D.res = r.result; D.prev = r.prev; D.changes = r.changes; D.hist = r.history || D.hist; D.filter = 'issues'; D.area = 'all'; D.q = ''; }
+  if (r) { D.res = r.result; D.prev = r.prev; D.changes = r.changes; D.hist = r.history || D.hist; D.area = 'all'; D.open.clear(); }
   paint();
 }
 
@@ -109,27 +108,34 @@ function idleHero() {
     <div class="dgs-trust"><span>🔒 Somente leitura: nada é alterado</span><span>💻 Os dados ficam só no seu PC</span><span>⏱ Cerca de 30 s</span></div></div>`;
 }
 
-function spark(h) {
-  if (!h || h.length < 2) return '';
-  const w = 140, ht = 36, xs = h.map((e, i) => (i / (h.length - 1)) * (w - 6) + 3), ys = h.map(e => ht - 4 - (e.overall / 100) * (ht - 8));
-  return `<svg class="spark" width="${w}" height="${ht}" viewBox="0 0 ${w} ${ht}"><polyline fill="none" stroke="var(--gold)" stroke-width="2" points="${xs.map((x, i) => `${x.toFixed(1)},${ys[i].toFixed(1)}`).join(' ')}"/>${xs.map((x, i) => `<circle cx="${x.toFixed(1)}" cy="${ys[i].toFixed(1)}" r="2.5" fill="var(--gold)"/>`).join('')}</svg>`;
+// uma linha por pendência; o resto (impacto, o que fazer, mais botões) só ao abrir
+function row(f) {
+  const x = f.fix, first = x && fixButton(f).match(/<button[\s\S]*?<\/button>/)?.[0];
+  return `<details class="dg-row ${f.sev}" data-id="${esc(f.id)}" ${D.open.has(f.id) ? 'open' : ''}><summary><i></i><div><b>${esc(f.title)}</b><span>${esc(f.evidence)}</span></div><em>${esc(AREA_NAME[f.area])}</em>${f.sev !== 'ok' && first ? first.replace('btn small', 'btn small dg-act') : ''}</summary>
+    <div class="dg-more"><p>${esc(f.evidence)}</p>${f.impact ? `<p><b>Impacto:</b> ${esc(f.impact)}</p>` : ''}${x?.type === 'manual' ? `<p><b>O que fazer:</b> ${esc(x.text)}</p>` : ''}${x?.type === 'tweak' ? `<div class="btnrow">${fixButton(f)}</div>` : ''}</div></details>`;
 }
+// seção recolhida: o título diz quantos itens há; abre só quando interessa
+const fold = (id, title, note, body, extra = '') => `<details class="dg-fold" data-id="fold:${id}" ${D.open.has(`fold:${id}`) ? 'open' : ''}><summary><b>${title}</b><span>${note}</span>${extra}</summary><div>${body}</div></details>`;
 
-function changesPanel(r) {
-  const c = D.changes, h = D.hist;
-  if (!c && (!h || h.length < 2)) return '';
-  const li = (a, cls) => a.map(x => `<li class="${cls}">${esc(x.title)}</li>`).join('');
-  return `<div class="panel dg-changes"><div class="panel-h"><h3>Desde a análise anterior</h3>${spark(h)}</div>
-    ${c && (c.resolved.length || c.added.length) ? `<ul>${li(c.resolved, 'res')}${li(c.added, 'new')}</ul>` : '<div class="muted-note">Nenhuma mudança nos pontos de atenção.</div>'}</div>`;
-}
-
-function recPanel(r) {
-  const rc = r.recommendation; if (!rc) return '';
-  return `<div class="panel dg-rec"><div class="panel-h"><div><h3>Tweaks recomendados para este PC</h3><div class="s">${esc(rc.notes.join(' '))}</div></div>
-      <button class="btn primary small" id="dg-rec-go">Revisar ${rc.ids.length} tweaks recomendados</button></div>
-    <button class="link" id="dg-rec-toggle">${D.showRec ? 'ocultar detalhes' : `ver por que cada tweak entrou ou ficou de fora (${rc.exclude.length} removidos)`}</button>
-    ${D.showRec ? `<div class="grid2" style="margin-top:10px"><div><h4>Incluídos</h4><ul class="rec-l">${rc.include.map(i => `<li><b>#${esc(i.id)} ${esc(i.nome)}</b><span>${esc(i.why)}</span></li>`).join('')}</ul></div>
-      <div><h4>Ficaram de fora para o seu hardware</h4><ul class="rec-l">${rc.exclude.length ? rc.exclude.map(i => `<li><b>#${esc(i.id)} ${esc(i.nome || '')}</b><span>${esc(i.why)}</span></li>`).join('') : '<li><span>Nenhum.</span></li>'}</ul></div></div>` : ''}</div>`;
+function lower(r) {
+  const sorted = [...r.findings].sort((a, b) => rank(b) - rank(a));
+  if (D.area !== 'all') {
+    const list = sorted.filter(f => f.area === D.area);
+    return `<div class="panel dg-block"><div class="panel-h"><h3>${esc(AREA_NAME[D.area])}</h3><button class="btn ghost small" data-area="all">Ver tudo</button></div>${list.map(row).join('')}</div>`;
+  }
+  const bad = sorted.filter(f => f.sev === 'critical' || f.sev === 'warn'), info = sorted.filter(f => f.sev === 'info'), ok = sorted.filter(f => f.sev === 'ok');
+  const c = D.changes, rc = r.recommendation, p = r.processes;
+  const changed = c && (c.resolved.length || c.added.length) ? `<p class="dg-changed">Desde a análise anterior: ${[c.resolved.length && `<b class="res">${c.resolved.length} resolvido(s)</b> (${c.resolved.map(x => esc(x.title)).join('; ')})`, c.added.length && `<b class="new">${c.added.length} novo(s)</b> (${c.added.map(x => esc(x.title)).join('; ')})`].filter(Boolean).join(' · ')}</p>` : '';
+  const proc = (title, list, value) => `<div><h4>${title}</h4>${(list || []).map(x => `<div class="kvrow"><span>${esc(x.name)}${x.n > 1 ? ` <small>×${x.n}</small>` : ''}</span><b>${value(x)}</b></div>`).join('')}</div>`;
+  return `${changed}
+    <div class="panel dg-block"><div class="panel-h"><h3>Precisa de atenção</h3><span>${bad.length ? `${bad.length} item(ns)` : ''}</span></div>${bad.length ? bad.map(row).join('') : '<p class="muted-note">Nada pede atenção agora.</p>'}</div>
+    <div class="panel dg-block dg-folds">
+      ${info.length ? fold('info', 'Vale saber', `${info.length} observação(ões)`, info.map(row).join('')) : ''}
+      ${ok.length ? fold('ok', 'Está tudo certo', `${ok.length} verificação(ões)`, ok.map(row).join('')) : ''}
+      ${rc ? fold('rec', 'Ajustes recomendados para este PC', `${rc.ids.length} ajuste(s)`, `<p class="s">${esc(rc.notes.join(' '))}</p><div class="grid2"><div><h4>Incluídos</h4><ul class="rec-l">${rc.include.map(i => `<li><b>#${esc(i.id)} ${esc(i.nome)}</b><span>${esc(i.why)}</span></li>`).join('')}</ul></div>
+        <div><h4>Ficaram de fora para o seu hardware</h4><ul class="rec-l">${rc.exclude.length ? rc.exclude.map(i => `<li><b>#${esc(i.id)} ${esc(i.nome || '')}</b><span>${esc(i.why)}</span></li>`).join('') : '<li><span>Nenhum.</span></li>'}</ul></div></div>`, '<button class="btn small" id="dg-rec-go">Revisar nos Tweaks</button>') : ''}
+      ${p ? fold('proc', 'O que mais consome agora', `${p.count} processos`, `<div class="grid2">${proc('Processador', p.cpu, x => `${x.pct}%`)}${proc('Memória', p.ram, x => (x.mb >= 1024 ? `${(x.mb / 1024).toFixed(1)} GB` : `${x.mb} MB`))}</div>`) : ''}
+    </div>`;
 }
 
 function paint() {
@@ -147,8 +153,6 @@ function paint() {
   }
   if (!r) { box.innerHTML = idleHero(); $('#dg-first', root).onclick = run; return; }
   const delta = D.prev ? r.overall - D.prev.overall : null;
-  const qq = D.q.trim().toLowerCase(), cnt = { issues: r.findings.filter(f => f.sev !== 'ok').length, all: r.findings.length, ok: r.findings.filter(f => f.sev === 'ok').length };
-  const items = r.findings.filter(f => (D.filter === 'issues' ? f.sev !== 'ok' : D.filter === 'ok' ? f.sev === 'ok' : true) && (D.area === 'all' || f.area === D.area) && (!qq || `${f.title} ${f.evidence}`.toLowerCase().includes(qq))).sort((a, b) => rank(b) - rank(a));
   const nIssues = r.findings.filter(f => f.sev === 'warn' || f.sev === 'critical').length;
   const fixes = tweakFixes();
   box.innerHTML = `
@@ -160,21 +164,14 @@ function paint() {
           ${fixes.length ? `<button class="btn primary small" id="dg-fixall">Revisar correções (${fixes.length})</button>` : ''}</div></div>
       <div class="dg-areas">${r.areas.map(a => `<button class="dg-area ${D.area === a.id ? 'active' : ''}" data-area="${a.id}"><div class="dg-ico">${AREA_ICON[a.id]}</div><div><b>${esc(a.name)}</b><span>${a.counts.critical ? `${a.counts.critical} crítico · ` : ''}${a.counts.warn ? `${a.counts.warn} alerta(s)` : a.counts.info ? `${a.counts.info} info` : 'tudo certo'}</span></div><i style="color:${scoreColor(a.score)}">${a.score}</i></button>`).join('')}</div>
     </div>
-    ${firstPanel(r)}${changesPanel(r)}${recPanel(r)}
-    <div class="chips" style="margin-top:14px">${[['issues', 'Pontos de atenção'], ['all', 'Tudo'], ['ok', 'Tudo certo']].map(([k, l]) => `<button class="fchip ${D.filter === k ? 'active' : ''}" data-f="${k}">${l} <small>${cnt[k]}</small></button>`).join('')}<input id="dg-q" class="inp dg-search" type="search" placeholder="Buscar nos achados…" value="${esc(D.q)}">${D.area !== 'all' ? `<button class="fchip active" data-area="all">${AREA_NAME[D.area]} ✕</button>` : ''}</div>
-    <div class="dg-list">${items.length ? items.map(f => `<div class="dg-f ${f.sev}${isOpen(f) ? ' open' : ''}" data-id="${esc(f.id)}"><div class="dg-fh" data-tog="${esc(f.id)}"><span class="badge ${SEV[f.sev][1]}">${SEV[f.sev][0]}</span><b>${esc(f.title)}</b><span class="cat">${esc(AREA_NAME[f.area])}</span><em class="chev">▾</em></div>
-        <div class="dg-fb"><p>${esc(f.evidence)}</p>${f.impact ? `<p class="imp"><b>Impacto:</b> ${esc(f.impact)}</p>` : ''}${f.fix?.type === 'manual' ? `<p class="how"><b>O que fazer:</b> ${esc(f.fix.text)}</p>` : ''}<div class="btnrow">${fixButton(f)}</div></div></div>`).join('') : '<div class="empty">Nada neste filtro.</div>'}</div>
-    ${r.processes ? `<div class="grid2" style="margin-top:14px"><div class="panel"><div class="panel-h"><h3>Mais CPU agora</h3><span>${r.processes.count} processos</span></div>${(r.processes.cpu || []).map(p => `<div class="kvrow"><span>${esc(p.name)}</span><b>${p.pct}%</b></div>`).join('')}</div>
-      <div class="panel"><div class="panel-h"><h3>Mais memória</h3></div>${(r.processes.ram || []).map(p => `<div class="kvrow"><span>${esc(p.name)}${p.n > 1 ? ` <small>×${p.n}</small>` : ''}</span><b>${p.mb >= 1024 ? (p.mb / 1024).toFixed(1) + ' GB' : p.mb + ' MB'}</b></div>`).join('')}</div></div>` : ''}`;
+    ${firstPanel(r)}${lower(r)}`;
 
   box.querySelectorAll('[data-area]').forEach(b => (b.onclick = () => { D.area = D.area === b.dataset.area ? 'all' : b.dataset.area; paint(); }));
-  $('#dg-q', box)?.addEventListener('input', e => { D.q = e.target.value; const p = e.target.selectionStart; paint(); const i = $('#dg-q', root); i.focus(); i.setSelectionRange(p, p); });
-  box.querySelectorAll('[data-tog]').forEach(h => (h.onclick = () => { const f = r.findings.find(x => x.id === h.dataset.tog), o = !isOpen(f); D.open.delete(f.id); D.closed.delete(f.id); (o ? D.open : D.closed).add(f.id); h.parentElement.classList.toggle('open', o); }));
-  box.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => { D.filter = b.dataset.f; paint(); }));
-  $('#dg-rec-go', box)?.addEventListener('click', () => go('tweaks', { select: r.recommendation.ids }));
-  $('#dg-rec-toggle', box)?.addEventListener('click', () => { D.showRec = !D.showRec; paint(); });
+  box.querySelectorAll('details[data-id]').forEach(d => (d.ontoggle = () => (d.open ? D.open.add(d.dataset.id) : D.open.delete(d.dataset.id))));
+  $('#dg-rec-go', box)?.addEventListener('click', e => { e.preventDefault(); go('tweaks', { select: r.recommendation.ids }); });
   $('#dg-fixall', box)?.addEventListener('click', () => go('tweaks', { select: [...new Set(fixes)] }));
-  box.querySelectorAll('[data-fix]').forEach(b => (b.onclick = () => {
+  box.querySelectorAll('[data-fix]').forEach(b => (b.onclick = e => {
+    e.preventDefault();   // o botão dentro da linha não abre nem fecha a linha
     const [t, v] = [b.dataset.fix.slice(0, b.dataset.fix.indexOf(':')), b.dataset.fix.slice(b.dataset.fix.indexOf(':') + 1)];
     if (t === 'lab') go('lab', { pick: [v] }); else if (t === 'tweak') go('tweaks', { focus: v }); else if (t === 'nav') go(v); else window.api.openSettings(v).then(ok => ok || toast('Não foi possível abrir essa tela do Windows.'));
   }));
@@ -201,11 +198,11 @@ Pages.diag = {
     $('#dg-run', r).onclick = run;
     $('#dg-export', r).onclick = async () => { const x = await window.api.diag.export(); toast(x.error || (x.path ? 'Relatório salvo.' : 'Cancelado.')); };
     paint();
-    if (!D.res && !D.running) window.api.diag.last().then(l => { if (l?.result && !D.res && !D.running) { Object.assign(D, { res: l.result, prev: l.prev, changes: l.changes, hist: l.history || [], filter: 'issues', area: 'all' }); paint(); } else if (!l) window.api.diag.history().then(h => { D.prev = h.at(-1) || null; D.hist = h; }); });
+    if (!D.res && !D.running) window.api.diag.last().then(l => { if (l?.result && !D.res && !D.running) { Object.assign(D, { res: l.result, prev: l.prev, changes: l.changes, hist: l.history || [], area: 'all' }); paint(); } else if (!l) window.api.diag.history().then(h => { D.prev = h.at(-1) || null; D.hist = h; }); });
     if (params.auto && !D.running) run();
   },
   // exibe um resultado ja coletado (usado em testes visuais, sem rodar a analise de novo)
-  showResult(res, changes = null, hist = []) { D.res = res; D.changes = changes; D.hist = hist; D.running = false; D.filter = 'issues'; D.area = 'all'; D.showRec = true; paint(); },
+  showResult(res, changes = null, hist = []) { D.res = res; D.changes = changes; D.hist = hist; D.running = false; D.area = 'all'; D.open.add('fold:rec'); paint(); },
   destroy() { root = null; },
 };
 })();

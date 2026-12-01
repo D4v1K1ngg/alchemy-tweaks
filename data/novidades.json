@@ -1,5 +1,16 @@
 [
   {
+    "versao": "5.14.0",
+    "data": "2026-12-01",
+    "titulo": "Diagnóstico mais limpo e uma IA que conhece cada ajuste",
+    "itens": [
+      "**Atualizações na barra lateral:** a tela saiu de dentro da Ajuda e ganha um destaque quando há versão nova.",
+      "**Diagnóstico mais limpo:** o que precisa de atenção fica em uma linha por problema, com os detalhes no clique; o restante fica recolhido.",
+      "**A IA conhece cada ajuste:** os 151 ganharam uma ficha interna com o que fazem, o lado bom, o lado ruim, para quem servem e como voltar atrás.",
+      "**Temperatura do processador no Início:** aparece sem precisar abrir outra tela. Os sensores são lidos só com o Início visível."
+    ]
+  },
+  {
     "versao": "5.13.0",
     "data": "2026-11-30",
     "titulo": "Uma IA que conversa e debate",

@@ -89,4 +89,29 @@ function direct(question) {
   return null;
 }
 
-module.exports = { SCREENS, MAP, docs, actions, direct, TESTS };
+// o que a conversa pode oferecer para fazer, sempre com Sim e Não. Quem decide é o código: o texto da IA só aponta o
+// assunto. Nunca aplica com um clique ajuste de alto risco ou sem volta (só abre na aba Tweaks), e ignora os não
+// recomendados e os sem efeito.
+function proposals(question, answer, { tweaks, applied = {}, undoOf, actions: list = [] }) {
+  const q = norm(question), a = norm(answer), out = [];
+  const undo = /\b(revert|desfaz|desfac|voltar atras)/.test(q), asked = /\b(aplic|ativ|lig[ao]|revert|desfaz|desfac)/.test(q);
+  const ids = [...new Set([...`${asked ? question : ''}\n${answer}`.matchAll(/(?:#|\bajuste |\btweak )\s?(\d{1,3})\b/gi)].map(m => m[1].padStart(2, '0')))];
+  for (const id of ids) {
+    const t = tweaks.find(x => x.id === id); if (!t) continue;
+    if (applied[id]) { if (undo && undoOf(t) !== 'none') out.push({ kind: 'revert', id }); }
+    else if (!undo && !['harmful', 'none'].includes(t.evidence)) out.push({ kind: ['ALTO RISCO', 'EXPERIMENTAL'].includes(t.risk) || undoOf(t) === 'none' ? 'view' : 'apply', id });
+  }
+  out.splice(2);
+  const test = k => ({ kind: 'test', test: k, label: TESTS[k].label, info: TESTS[k].info, ask: TESTS[k].ask });
+  for (const x of list) if (x.type === 'run') out.push(test(x.test)); else if (x.type === 'go' && x.page === 'diag') out.push({ kind: 'diag' });
+  // a IA sugeriu medir de novo na resposta
+  const SUGGEST = '(fazer|faca|fizer|rodar|rode|realizar|realize|refazer|repetir)( um| o| outro| novo)?( novo)? ';
+  const has = re => new RegExp(SUGGEST + re).test(a);
+  const add = x => { if (!out.some(o => o.kind === x.kind && o.test === x.test)) out.push(x); };
+  if (has('diagnostico')) add({ kind: 'diag' });
+  if (has('(teste de (internet|rede|bufferbloat|ping))')) add(test('net'));
+  if (has('benchmark')) add(test('bench'));
+  return out.slice(0, 3);
+}
+
+module.exports = { SCREENS, MAP, docs, actions, direct, TESTS, proposals };

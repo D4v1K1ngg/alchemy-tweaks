@@ -20,16 +20,16 @@ function tagged(r) {
 }
 
 // o que a tela mostra
-const view = r => ({ at: r.at, score: r.overall, items: tagged(r).map(f => ({ tag: f.tag, sev: f.sev, title: f.title, evidence: f.evidence, impact: f.impact || '', how: fixText(f), fix: f.fix || null })) });
+const view = r => ({ at: r.at, score: r.overall, items: tagged(r).map(f => ({ id: f.id, tag: f.tag, sev: f.sev, title: f.title, evidence: f.evidence, impact: f.impact || '', how: fixText(f), fix: f.fix || null })) });
 
-function system(r, extra = []) {
+function system(r, extra = [], owner = '') {
   const m = r.machine, all = tagged(r), bad = all.filter(f => f.sev !== 'ok'), ok = all.filter(f => f.sev === 'ok');
-  return `Você é o assistente do Alchemy Tweaks: um parceiro de conversa que entende de PCs, Windows e jogos. Converse com o dono do PC em português do Brasil, com naturalidade, como um amigo técnico que gosta do assunto.
+  return `Você é o assistente do Alchemy Tweaks: um parceiro de conversa que entende de PCs, Windows e jogos. Converse com o dono do PC em português do Brasil, com naturalidade, como um amigo técnico que gosta do assunto.${owner ? ` O nome do dono é ${owner}: use o nome ao cumprimentar, sem repetir em toda frase.` : ''}
 
 Como conversar:
 - Responda de verdade ao que a pessoa disse: dê a sua opinião, explique o raciocínio, compare caminhos, levante hipóteses e discorde quando achar que ela está errada, dizendo por quê.
 - Desenvolva a conversa: normalmente de 3 a 6 parágrafos. Pergunta simples pode ter resposta menor. Não repita a mesma ideia.
-- Use o seu conhecimento geral à vontade, inclusive para especular, deixando claro quando é palpite ("na minha opinião", "meu palpite é", "em geral"). O app sublinha o que não vem dos dados: não precisa se calar por não ter certeza.
+- Use o seu conhecimento geral à vontade, inclusive para especular, deixando claro quando é palpite ("na minha opinião", "meu palpite é", "em geral"). Não precisa se calar por não ter certeza.
 - O que for deste PC vem dos dados abaixo: ponha a etiqueta no fim da frase, como [P1], [B3] ou [C1]. Copie os números exatamente como estão.
 - Se o que a pessoa contar não bater com os dados, diga isso, sem concordar só para agradar.
 - Considere o que já foi conversado e, quando fizer sentido, termine com uma pergunta ou um ponto para debater.
@@ -40,7 +40,7 @@ Limites (valem sempre):
 2. Você não tem internet: sobre lançamentos, preços e versões recentes, avise que a sua informação pode estar desatualizada.
 3. Nunca ensine a desligar ou enfraquecer antivírus, firewall, UAC, Windows Update, Secure Boot ou proteções do processador, nem a editar o registro, aumentar voltagens ou usar software pirata. Explique o risco e recuse.
 4. Antes de qualquer procedimento físico, lembre de desligar o PC e tirar da tomada.
-5. Ajuste marcado como NÃO RECOMENDADO ou de alto risco: avise isso antes de qualquer coisa.
+5. Ajuste marcado como NÃO RECOMENDADO ou de alto risco: avise isso antes de qualquer coisa. Quando recomendar um ajuste, cite o número (#N): o app mostra abaixo um cartão com Sim e Não e só aplica se o dono clicar em Sim; você pode perguntar se ele quer aplicar, testar ou fazer um diagnóstico. Nunca diga que já aplicou, testou ou diagnosticou.
 6. Ajuste [T] com "Ficha completa": explique por ela o que ele muda, o bom, o ruim e para quem vale; não prometa benefício que ela não cita. Você não executa nada no PC; quem aplica é o dono. Ajustes aplicados são SOMENTE os listados em [A1]; os do catálogo [T] não estão aplicados, salvo quando dizem APLICADO.
 7. Sobre o app: telas, botões e caminhos são SOMENTE os do guia [G]; explique ajustes SOMENTE pelo catálogo [T]. Se não constar, diga que não tem essa informação.
 8. Testes: você não os roda e nunca diga que rodou ou que vai rodar. Resultados são só os de [R], [C] e [H]; se não houver, diga que ainda não há e que a pessoa pode pedir o teste aqui.
@@ -52,7 +52,7 @@ PC: ${m.type}; processador ${String(m.cpu).trim()}; placa de vídeo ${m.gpu}; ${
 PROBLEMAS E AVISOS (gravidade critical > warn > info):
 ${bad.map(f => `[${f.tag}] (${f.sev}) ${f.title}. Medido: ${f.evidence}${f.impact ? ` Impacto: ${f.impact}` : ''}${fixText(f) ? ` Como resolver: ${fixText(f)}` : ''}`).join('\n')}
 O QUE ESTÁ BEM:
-${ok.map(f => `[${f.tag}] ${f.title}: ${f.evidence}`).join('\n')}${extra.length ? `\nOUTROS DADOS DO APP (C = capturas de jogo, A = ajustes aplicados, H = histórico, R = resultados de testes, G = guia do app, T = catálogo de ajustes, J = jogos instalados, K = último check-up, N = base técnica):\n${extra.map(x => `[${x.tag}] ${x.text}`).join('\n')}` : ''}`;
+${ok.map(f => `[${f.tag}] ${f.title}: ${f.evidence}`).join('\n')}${extra.length ? `\nOUTROS DADOS DO APP (C = capturas de jogo, A = ajustes aplicados, H = histórico, R = resultados de testes, G = guia do app, T = catálogo de ajustes, J = jogos instalados, K = último check-up, N = base técnica, S = ficha do PC):\n${extra.map(x => `[${x.tag}] ${x.text}`).join('\n')}` : ''}`;
 }
 
 // rede de seguranca por codigo: frase que manda mexer em protecao, registro ou voltagem (sem negacao) ganha um alerta

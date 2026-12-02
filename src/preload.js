@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
+  profile: { get: () => ipcRenderer.invoke('profile:get'), set: name => ipcRenderer.invoke('profile:set', name) },
   init: () => ipcRenderer.invoke('init'),
   run: opts => ipcRenderer.invoke('run', opts),
   relaunchAdmin: () => ipcRenderer.invoke('relaunch-admin'),

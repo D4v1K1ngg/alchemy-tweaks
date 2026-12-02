@@ -1,6 +1,6 @@
 (() => {
 // Laboratório A/B: mede ANTES, aplica o(s) tweak(s), mede DEPOIS e mostra se a diferença passa do ruído.
-const L = { st: { current: null, history: [] }, pick: new Set(), q: '', mode: 'bench', proc: '', secs: 30, runs: 3, procs: [], busy: false, res: null };
+const L = { st: { current: null, history: [] }, pick: new Set(), q: '', mode: 'bench', proc: '', secs: 30, runs: 3, procs: [], busy: false, res: null, auto: true };
 let root;
 const EV = { real: ['r-baixo', 'real'], small: ['r-mod', 'pequeno'], none: ['ev-none', 'sem efeito'], harmful: ['r-exp', 'prejudicial'] };
 const V = { melhor: ['r-baixo', 'melhorou'], pior: ['r-alto', 'piorou'], igual: ['ev-none', 'igual'], poucos: ['ev-none', 'poucos dados'], misto: ['r-mod', 'misto'] };
@@ -40,11 +40,13 @@ function paint() {
       ${L.mode === 'game' ? `<label class="lb-proc">Jogo aberto<select id="lb-proc" class="select">${L.procs.length ? L.procs.map(p => `<option value="${esc(p.name)}" ${p.name === L.proc ? 'selected' : ''}>${esc(p.name)}${p.title ? ' — ' + esc(p.title.slice(0, 40)) : ''}</option>`).join('') : '<option value="">Nenhum programa com janela</option>'}</select></label>` : ''}
       <input id="lb-q" class="inp" style="width:100%;margin:10px 0" placeholder="Buscar tweak…" value="${esc(L.q)}">
       <div class="st-list">${list.map(t => `<div class="st-row" data-t="${t.id}"><span class="switch${L.pick.has(t.id) ? ' on' : ''}" role="switch"></span><span><b>#${t.id} ${esc(t.nome)}</b> <span class="badge ${EV[t.evidence]?.[0] || ''}">${EV[t.evidence]?.[1] || ''}</span></span></div>`).join('')}</div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="lb-auto" ${L.auto ? 'checked' : ''}><span>Fazer tudo em sequência: medir antes, aplicar e medir depois</span></label>
       <div class="btnrow" style="margin-top:12px"><button class="btn primary" id="lb-start" ${L.pick.size && S.admin && (L.mode === 'bench' || L.proc) ? '' : 'disabled'}>Começar experimento</button>${S.admin ? '' : '<span class="s">Precisa de administrador.</span>'}</div></div>
       ${L.st.history.length ? `<div class="panel" style="margin-top:14px;padding:6px 12px"><table class="tbl"><thead><tr><th>Quando</th><th>Tweaks</th><th>Modo</th><th>Resultado</th></tr></thead><tbody>${[...L.st.history].reverse().map(h => `<tr><td>${new Date(h.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td>${esc(h.names.join(' + '))}</td><td>${h.mode === 'game' ? 'Jogo' : 'Benchmark'}</td><td><span class="badge ${V[h.overall][0]}">${V[h.overall][1]}</span> <small>${h.kept ? 'mantido' : 'revertido'}</small></td></tr>`).join('')}</tbody></table></div>` : ''}`;
   }
   const on = (id, f) => { const b = $(id, root); if (b) b.onclick = f; };
   on('#lb-start', start); on('#lb-before', () => measure('before')); on('#lb-after', () => measure('after')); on('#lb-apply', apply); on('#lb-abort', abort); on('#lb-keep', () => end(true)); on('#lb-revert', () => end(false));
+  $('#lb-auto', root)?.addEventListener('change', e => (L.auto = e.target.checked));
   $('#lb-mode', root)?.addEventListener('change', e => { L.mode = e.target.value; L.runs = L.mode === 'game' ? 2 : 3; if (L.mode === 'game') loadProcs(); paint(); });
   $('#lb-secs', root)?.addEventListener('change', e => { L.mode === 'game' ? (L.secs = +e.target.value) : (L.runs = +e.target.value); });
   $('#lb-runs', root)?.addEventListener('change', e => (L.runs = +e.target.value)); $('#lb-proc', root)?.addEventListener('change', e => (L.proc = e.target.value));
@@ -59,10 +61,22 @@ async function start() {
   const ids = [...L.pick].sort((a, b) => a - b), needReboot = ids.some(id => /reiniciar/i.test(`${byId(id).desc} ${byId(id).riskMsg}`));
   L.st.current = { tweaks: ids, mode: L.mode, proc: L.proc, secs: L.secs, runs: L.runs, phase: 'before', before: [], after: [], reboot: needReboot, at: new Date().toISOString() };
   L.res = null; await save(); paint();
+  if (L.auto) await chain();
+}
+
+// medir antes, aplicar e medir depois, sem o dono precisar clicar em cada passo
+async function chain() {
+  const c = L.st.current, secs = c.runs * (c.mode === 'game' ? c.secs : 12) * 2;
+  const ok = await confirmModal('Medir e aplicar?', `<p>O app vai <b>medir antes</b>, aplicar <b>${esc(names(c.tweaks).join(' + '))}</b> e <b>medir depois</b>, em cerca de ${secs < 90 ? `${Math.ceil(secs / 10) * 10} segundos` : `${Math.round(secs / 60)} minutos`}.</p>
+    <p class="s">${c.mode === 'game' ? `Mantenha o jogo <b>${esc(c.proc)}</b> aberto, na mesma cena, em todas as rodadas.` : 'Feche navegadores e outros programas pesados e não use o PC durante as medições.'} No fim você mantém ou reverte.</p>${c.reboot ? '<p class="s">Este ajuste só vale depois de reiniciar: o experimento para depois de aplicar e você mede DEPOIS ao voltar.</p>' : ''}`, 'Começar');
+  if (!ok) return;
+  if (!(await measure('before', true))) return;
+  if (!(await apply(true))) return;
+  if (!c.reboot) await measure('after');
 }
 
 // uma sequencia de rodadas com a tela de progresso (porcentagem pelo numero de rodadas, e pelo tempo no modo jogo)
-async function measure(which) {
+async function measure(which, chained = false) {
   const c = L.st.current, out = []; L.busy = true; paint();
   Progress.open({ title: which === 'before' ? 'Medindo ANTES' : 'Medindo DEPOIS', total: c.runs, unit: 'Rodadas', onCancel: () => window.api.lab.cancel() });
   let cancelled = false, err = null;
@@ -78,9 +92,11 @@ async function measure(which) {
   else if (cancelled) Progress.finish({ ok: false, title: 'Medição cancelada', text: '' });
   else {
     if (which === 'before') { c.before = out; } else { c.after = out; c.phase = 'measured'; L.res = await window.api.lab.analyze({ mode: c.mode, before: c.before, after: c.after }); }
-    Progress.set({ done: c.runs, pct: 100 }); await save(); Progress.finish({ ok: true, title: 'Medição concluída', text: which === 'before' ? 'Agora aplique o(s) tweak(s).' : L.res.text });
+    Progress.set({ done: c.runs, pct: 100 }); await save();
+    if (!chained) Progress.finish({ ok: true, title: which === 'before' ? 'Medição concluída' : 'Valeu a pena?', text: which === 'before' ? 'Agora aplique o(s) tweak(s).' : L.res.text });
   }
   paint();
+  return !err && !cancelled;
 }
 
 window.api.lab.onEvent(ev => {
@@ -93,14 +109,16 @@ window.api.lab.onEvent(ev => {
 let applying = 0;
 window.api.onProgress(p => { if (p.phase === 'done' && Progress.active() && L.busy) Progress.set({ done: ++applying, label: p.name }); });
 
-async function apply() {
+async function apply(chained = false) {
   const c = L.st.current; applying = 0;
-  if (!(await confirmModal('Aplicar para o teste?', `<p>Vai aplicar: <b>${esc(names(c.tweaks).join(' + '))}</b>.</p><p class="s">Dá para reverter ao final do experimento.</p>`, 'Aplicar'))) return;
+  if (!chained && !(await confirmModal('Aplicar para o teste?', `<p>Vai aplicar: <b>${esc(names(c.tweaks).join(' + '))}</b>.</p><p class="s">Dá para reverter ao final do experimento.</p>`, 'Aplicar'))) return false;
   L.busy = true; paint(); Progress.open({ title: 'Aplicando tweak(s)', total: c.tweaks.length, unit: 'Tweaks' });
   const r = await window.api.run({ ids: c.tweaks, action: 'apply', restorePoint: false }); L.busy = false;
-  if (r.error || r.fail) { Progress.finish({ ok: false, title: 'Falha ao aplicar', text: r.error || `${r.fail} com falha` }); }
-  else { S.applied = r.applied; c.phase = 'applied'; await save(); Progress.finish({ ok: true, title: 'Aplicado', text: c.reboot ? 'Reinicie o PC e volte para medir DEPOIS.' : 'Agora meça DEPOIS.' }); }
+  const failed = !!(r.error || r.fail);
+  if (failed) { Progress.finish({ ok: false, title: 'Falha ao aplicar', text: r.error || `${r.fail} com falha` }); }
+  else { S.applied = r.applied; c.phase = 'applied'; await save(); if (!chained || c.reboot) Progress.finish({ ok: true, title: 'Aplicado', text: c.reboot ? 'Reinicie o PC e volte para medir DEPOIS.' : 'Agora meça DEPOIS.' }); }
   paint();
+  return !failed;
 }
 
 async function end(keep) {
@@ -124,6 +142,7 @@ Pages.lab = {
   title: 'Laboratório A/B', icon: 'lab', state: L,
   render(r, params = {}) {
     root = r; if (params.pick) { L.pick = new Set(params.pick.map(String)); L.q = ''; }
+    if (params.auto !== undefined) L.auto = !!params.auto;
     if (params.mode === 'game') { L.mode = 'game'; L.runs = 2; if (params.proc) L.proc = params.proc; loadProcs().then(() => { if (params.proc && L.procs.some(p => p.name === params.proc)) L.proc = params.proc; paint(); }); }
     r.innerHTML = `<div class="nw"><div class="page-head"><h1>Laboratório A/B</h1><span class="sub-note">Meça antes e depois: descubra quais ajustes realmente mexem no seu PC</span></div><div id="lb-body"></div></div>`;
     paint();

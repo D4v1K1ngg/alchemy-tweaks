@@ -1,5 +1,18 @@
 [
   {
+    "versao": "5.17.0",
+    "data": "2026-12-02",
+    "titulo": "Valeu a pena? E uma IA que age quando você deixa",
+    "itens": [
+      "**Aplicar e medir:** nos Tweaks, o app mede antes, aplica, mede depois e diz se melhorou, ficou igual ou piorou, com Manter ou Reverter.",
+      "**Ações na conversa:** a IA propõe aplicar ou reverter um ajuste, diagnosticar ou testar, e só faz quando você clica em Sim. Ajustes de alto risco ou sem volta não são aplicados por ali.",
+      "**A IA conhece melhor o seu PC:** placa-mãe, BIOS, driver de vídeo, tela, memória e falhas recentes do Windows. Tudo fica no PC.",
+      "**Tela de boas-vindas** com o seu nome (opcional); clique no nome para rever.",
+      "**Conversa mais limpa:** sem sublinhados, e o aviso da IA pode ser desativado.",
+      "**Menos repetição:** o Diagnóstico não mostra o mesmo item duas vezes, e as pendências ficam só nele."
+    ]
+  },
+  {
     "versao": "5.16.0",
     "data": "2026-12-01",
     "titulo": "A IA com uma base técnica",

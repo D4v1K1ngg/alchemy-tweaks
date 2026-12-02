@@ -149,7 +149,10 @@ ipcMain.handle('relaunch-admin', () => {
 
 ipcMain.handle('open-logs', () => shell.openPath(logDir()));
 
+// só nos testes de tela (ALCHEMY_FAKE_RUN=1): nada é aplicado nem medido de verdade
+const FAKE_RUN = process.env.ALCHEMY_FAKE_RUN === '1';
 ipcMain.handle('run', async (_e, { ids, action, restorePoint }) => {
+  if (FAKE_RUN) { const applied = readApplied(); for (const id of ids) { if (action === 'apply') applied[id] = Date.now(); else delete applied[id]; } return { ok: ids.length, fail: 0, applied }; }
   if (busy) return { error: 'Ja existe uma execucao em andamento.' };
   if (!isAdmin()) return { error: 'Execute o Alchemy Tweaks como administrador.' };
   busy = true;
@@ -384,10 +387,16 @@ ipcMain.handle('cs:cancel', () => consultant().cancel());
 ipcMain.handle('cs:remove', (_e, key) => consultant().remove(key));
 const knowledge = require('./consultant-knowledge');
 const kb = require('./knowledge-base');
+const pcinfo = require('./pcinfo');
+// perfil do dono (nome opcional, digitado na tela de boas-vindas); fica só neste PC
+const profileFile = () => path.join(app.getPath('userData'), 'profile.json');
+const readProfile = () => { try { return JSON.parse(fs.readFileSync(profileFile(), 'utf8')); } catch { return null; } };
+const cleanName = n => String(n || '').replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+ipcMain.handle('profile:get', () => readProfile());
+ipcMain.handle('profile:set', (_e, name) => { const p = { name: cleanName(name), at: Date.now() }; fs.writeFileSync(profileFile(), JSON.stringify(p)); return p; });
 const KB_MIN = 0.4;   // semelhança mínima para um artigo entrar na conversa (medida com perguntas de teste)
 ipcMain.handle('kb:open', (_e, tag) => { const a = kb.get(String(tag)); return a?.source ? shell.openExternal(a.source).then(() => true) : false; });
 const guide = require('./consultant-guide');
-const { numbersIn } = require('./renderer/md');
 const readFileJson = (name, fallback) => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), name), 'utf8')); } catch { return fallback; } };
 async function appData() {
   let games = [];
@@ -403,7 +412,8 @@ ipcMain.handle('cs:ask', async (_e, a) => {
   const r = lastReport(); if (!r) return { error: 'Faça o diagnóstico primeiro.' };
   const questions = (Array.isArray(a.messages) ? a.messages : []).filter(m => m?.role === 'user').map(m => String(m.content).slice(0, 500)).slice(-2);
   const last = questions.at(-1) || '', direct = guide.direct(last);
-  if (direct) return { ...direct, direct: true };   // "onde fica" e "faça o teste": responde o código, na hora
+  const offer = (answer, list) => guide.proposals(last, answer, { tweaks: engine.tweaks, applied: readApplied(), undoOf, actions: list });
+  if (direct) return { ...direct, direct: true, proposals: offer(direct.text, direct.actions) };   // "onde fica" e "faça o teste": responde o código, na hora
   const rank = assistant().status().installed ? async (q, docs, n) => (await assistant().related(q, docs, n)).tags : null;
   const lastAnswer = [...(a.messages || [])].reverse().find(m => m?.role === 'assistant');
   const extra = await knowledge.select(questions, await appData(), engine.tweaks, rank, String(lastAnswer?.content || '').slice(0, 3500));
@@ -411,11 +421,10 @@ ipcMain.handle('cs:ask', async (_e, a) => {
   win?.webContents.send('cs:facts', facts);   // o quadro aparece antes de a IA comecar a escrever
   const meaning = assistant().status().installed ? async (q, docs, n) => (await assistant().related(q, docs, n, KB_MIN)).tags : null;
   const articles = await kb.select(questions, consultCore.tagged(r), meaning);
-  const all = [...extra, ...articles.map(({ tag, title, text }) => ({ tag, title, text }))];
-  const res = await consultant().ask(a.key, r, a.messages, { extra: all, facts });
-  // os números que existem nos dados (e os que o dono escreveu): o que passar disso é marcado na tela
-  const numbers = numbersIn([consultCore.system(r, all), ...facts.map(f => f.text), ...(a.messages || []).filter(m => m?.role === 'user').map(m => m.content)].join('\n'));
-  return res.error ? res : { ...res, numbers, facts, actions: guide.actions(last), sources: [...extra.map(({ tag, title, go }) => ({ tag, title, go })), ...articles.map(({ tag, title, source }) => ({ tag, title, kb: true, source }))] };
+  const sheet = pcinfo.text(await pcinfo.read());
+  const all = [...(sheet ? [{ tag: 'S1', title: 'Ficha do PC', text: sheet }] : []), ...extra, ...articles.map(({ tag, title, text }) => ({ tag, title, text }))];
+  const res = await consultant().ask(a.key, r, a.messages, { extra: all, facts, owner: readProfile()?.name });
+  return res.error ? res : { ...res, facts, actions: guide.actions(last), proposals: offer(res.text || '', guide.actions(last)), sources: [...(sheet ? [{ tag: 'S1', title: 'Ficha do PC', go: ['hardware'] }] : []), ...extra.map(({ tag, title, go }) => ({ tag, title, go })), ...articles.map(({ tag, title, source }) => ({ tag, title, kb: true, source }))] };
 });
 ipcMain.handle('cs:stop', () => consultant().stop());
 ipcMain.handle('cs:related', (_e, q) => { const r = lastReport(); return r ? assistant().related(q, consultCore.tagged(r)) : { error: 'Faça o diagnóstico primeiro.' }; });
@@ -655,10 +664,12 @@ ipcMain.handle('lab:measure', async (_e, { mode, process: proc, seconds }) => {
       if (r.cancelled) return { cancelled: true };
       return r.ok ? { sample: { fpsAvg: r.fpsAvg, fps1Low: r.fps1Low, ftP99: r.ftP99 } } : { error: r.error };
     }
+    if (FAKE_RUN) { await new Promise(r => setTimeout(r, 300)); const k = (fakeRound += 1), up = k > 3; return { sample: { cpu: (up ? 2100 : 2000) + k % 3, mem: 21 + (up ? 0.1 : 0) + k % 2 * 0.05, write: 1500 + k % 4, latAvg: 15.6 + k % 2 * 0.1, latP99: 16.2 } }; }
     const r = await bench.run(ev => win?.webContents.send('lab:event', { type: 'bench', ...ev }));
     return { sample: { cpu: r.cpu, mem: r.mem, write: r.write, read: r.read, latAvg: r.latency.avg, latP99: r.latency.p99 } };
   } catch (e) { return { error: e.message }; }
 });
+let fakeRound = 0;   // testes de tela: da 4ª rodada em diante (o "depois") o resultado melhora
 ipcMain.handle('lab:cancel', () => pmon.stop());
 ipcMain.handle('lab:metrics', () => labm.METRICS);
 ipcMain.handle('lab:analyze', (_e, { mode, before, after }) => labm.analyze(mode, before, after));

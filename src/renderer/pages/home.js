@@ -36,7 +36,7 @@ function bento() {
   const applied = Object.keys(S.applied).length, cap = H.d?.caps?.at(-1), warns = (S.health || []).filter(c => c.status === 'warn').length;
   const feature = (i, title, sub, dot, status, button) => `<div class="ds-card ds-feature">${Dash.wave(i)}<h3>${title}</h3><small>${sub}</small>${dotRow(dot, status)}${button}</div>`;
   return `<section class="ds-bento">
-    <div class="ds-card ds-welcome">${Dash.frame}<small>Bem-vindo de volta</small><h2>${esc(S.user || 'Alchemy')}</h2>
+    <div class="ds-card ds-welcome">${Dash.frame}<small>Bem-vindo de volta</small><h2>${esc(S.name || S.user || 'Alchemy')}</h2>
       <ul>${rows.map(r => `<li class="${r.dot}"><i></i><div><b>${r.name}</b><span>${esc(r.text)}</span></div></li>`).join('')}</ul>${btn('hardware', 'Meu PC')}</div>
     <div class="ds-card ds-dev ds-wide" data-go="hardware" id="ds-dev-cpu">${device('cpu')}</div>
     <div class="ds-card ds-small" data-go="hardware"><h3>RAM</h3><small>${S.live ? fmtBytes(S.live.ramTotal) : '…'}${sys?.ramSpeed ? ` · ${sys.ramSpeed} MHz` : ''}</small>${dotRow(ram > 85 ? 'warn' : 'ok', ram > 85 ? 'Cheia' : 'Normal')}<span class="ds-chev">${CHEV}</span>${meter('ds-ram', ram)}</div>
@@ -98,7 +98,7 @@ function scoreCard() {
 
 function pendingCard() {
   const n = s => findings().filter(f => f.sev === s).length, c = n('critical'), w = n('warn'), ok = n('ok');
-  return `<div class="ds-card-h"><h3>Pendências <small>do diagnóstico</small></h3><button class="ds-round" data-go="consult" data-view="list" title="Ver as pendências" aria-label="Ver as pendências">${OUT}</button></div>
+  return `<div class="ds-card-h"><h3>Pendências <small>do diagnóstico</small></h3><button class="ds-round" data-go="diag" title="Ver as pendências" aria-label="Ver as pendências">${OUT}</button></div>
     ${H.d?.report ? `<div class="ds-time"><div style="flex:${Math.max(2, c)}"><small>Críticas</small><i></i><b>${c}</b></div><div class="mid" style="flex:${Math.max(4, w)}"><small>Atenção</small><i><em>${w} alerta(s)</em></i></div><div style="flex:${Math.max(3, Math.min(8, ok / 4))}"><small>Em ordem</small><i></i><b>${ok}</b></div></div>` : '<div class="ds-empty">Faça o diagnóstico para ver.</div>'}`;
 }
 

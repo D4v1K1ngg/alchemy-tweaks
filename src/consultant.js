@@ -73,7 +73,7 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
     const turns = core.history(messages);
     if (!turns.length || turns.at(-1).role !== 'user') return { error: 'Escreva a sua pergunta.' };
     // conversa com um pouco de variação; os relatórios continuam sem (temperatura 0)
-    return complete(key, [{ role: 'system', content: core.system(report, opts.extra) }, ...core.remind(turns, opts.facts)], onToken, 2000, 0.7);
+    return complete(key, [{ role: 'system', content: core.system(report, opts.extra, opts.owner) }, ...core.remind(turns, opts.facts)], onToken, 2000, 0.7);
   }
 
   async function complete(key, messages, token, max = 1400, temperature = 0) {

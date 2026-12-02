@@ -20,16 +20,60 @@ const RUN = {
   latency: () => window.api.hw.latency({ seconds: 10 }),
   stress: () => window.api.hw.stress({ seconds: 25 }),
 };
-const actionsBox = (m, i) => (m.actions?.length ? `<div class="cs-actions">${m.actions.map((a, k) => `<button class="btn small${a.type === 'run' ? ' primary' : ''}" data-act="${i}:${k}" title="${esc(a.info || '')}" ${C.busy ? 'disabled' : ''}>${esc(a.label)}</button>`).join('')}</div>` : '');
+// o que vira cartão (testes e diagnóstico) sai dos botões comuns
+const actionsBox = (m, i) => { const l = (m.actions || []).map((a, k) => ({ a, k })).filter(({ a }) => a.type !== 'run' && !(a.type === 'go' && a.page === 'diag')); return `${l.length ? `<div class="cs-actions">${l.map(({ a, k }) => `<button class="btn small" data-act="${i}:${k}" title="${esc(a.info || '')}" ${C.busy ? 'disabled' : ''}>${esc(a.label)}</button>`).join('')}</div>` : ''}${asksBox(m, i)}`; };
+// cartões "Deseja que eu…?": nada acontece sem o clique em Sim
+const RISK_NAME = { 'BAIXO RISCO': 'Risco baixo', MODERADO: 'Risco moderado' };
+function askText(p) {
+  const t = p.id && S.tweaks.find(x => x.id === p.id);
+  if (p.kind === 'apply') return [`Deseja que eu aplique o ajuste #${p.id} ${t.nome}?`, `${RISK_NAME[t.risk] || t.risk} · ${t.riskMsg} Antes, o app cria um ponto de restauração e guarda o valor atual${t.undo === 'previous' ? ' para você desfazer' : ' (a volta é parcial)'}.${/reiniciar/i.test(`${t.desc} ${t.riskMsg}`) ? ' Só vale depois de reiniciar.' : ''}`];
+  if (p.kind === 'revert') return [`Deseja que eu reverta o ajuste #${p.id} ${t.nome}?`, 'O app devolve o que guardou antes de aplicar (ou o padrão, se foi aplicado antes da versão 5.15).'];
+  if (p.kind === 'view') return [`Deseja ver o ajuste #${p.id} ${t.nome} na aba Tweaks?`, `Este eu não aplico daqui: ${t.undo === 'none' ? 'o app não consegue desfazer' : 'o risco é alto ou experimental'}. Lá você lê os detalhes e decide.`];
+  if (p.kind === 'diag') return ['Deseja que eu faça um diagnóstico agora?', 'Cerca de 30 segundos, só leitura: nada é alterado.'];
+  return [`Deseja que eu rode: ${p.label.toLowerCase()}?`, p.info];
+}
+const DONE = { view: 'Aberto', apply: 'Aplicado', revert: 'Revertido', diag: 'Diagnóstico feito', test: 'Teste feito' };
+function asksBox(m, i) {
+  return (m.proposals || []).map((p, k) => {
+    if (p.id && !S.tweaks.some(t => t.id === p.id)) return '';
+    const [title, note] = askText(p);
+    return `<div class="cs-ask${p.state ? ' ' + p.state : ''}"><b>${esc(title)}</b>${p.state === 'done' ? `<span>✓ ${DONE[p.kind]}.</span>` : p.state === 'no' ? '<span>Certo, não fiz nada.</span>' : `<small>${esc(note)}</small><div class="btnrow"><button class="btn small primary" data-yes="${i}:${k}" ${C.busy ? 'disabled' : ''}>Sim</button><button class="btn small" data-no="${i}:${k}" ${C.busy ? 'disabled' : ''}>Não</button></div>`}</div>`;
+  }).join('');
+}
+
+async function accept(m, p) {
+  if (C.busy || p.state) return;
+  C.error = '';
+  if (p.kind === 'view') { p.state = 'done'; return go('tweaks', { focus: p.id }); }
+  if (p.kind === 'test') { p.state = 'done'; return runTest({ test: p.test, label: p.label, ask: p.ask }); }
+  if (p.kind === 'diag') {
+    C.busy = true; draw('end'); Progress.open({ title: 'Fazendo o diagnóstico', total: 1, unit: 'Etapas' }); Progress.set({ label: 'Lendo o PC (nada é alterado)…', pct: null });
+    const r = await window.api.diag.run(); C.busy = false;
+    if (r.error) { Progress.finish({ ok: false, title: 'O diagnóstico falhou', text: r.error }); return draw('end'); }
+    Progress.close(); p.state = 'done';
+    C.d = await window.api.cs.get(); C.at = C.d.report?.at;   // a conversa continua com as medições novas
+    return send('Analise o diagnóstico que acabei de fazer.');
+  }
+  if (!S.admin) return toast('Para mudar ajustes, abra o app como administrador.');
+  const action = p.kind === 'apply' ? 'apply' : 'remove', t = S.tweaks.find(x => x.id === p.id);
+  C.busy = true; draw('end'); Progress.open({ title: p.kind === 'apply' ? 'Aplicando o ajuste' : 'Revertendo o ajuste', total: 1, unit: 'Tweaks' }); Progress.set({ label: t.nome, pct: null });
+  const r = await window.api.run({ ids: [p.id], action, restorePoint: action === 'apply' }); C.busy = false;
+  if (r.error || r.fail) { Progress.finish({ ok: false, title: 'Não consegui', text: r.error || 'O Windows recusou a mudança; veja os Logs.' }); return draw('end'); }
+  S.applied = r.applied; p.state = 'done'; Progress.close();
+  // fica registrado na própria resposta (assim a IA sabe, na próxima pergunta, o que foi feito)
+  m.content += `\n\n${action === 'apply' ? `✓ Com a sua confirmação, apliquei o ajuste #${p.id} ${t.nome}.${/reiniciar/i.test(`${t.desc} ${t.riskMsg}`) ? ' Reinicie o PC para valer.' : ''}` : `✓ Com a sua confirmação, reverti o ajuste #${p.id} ${t.nome}.`}`;
+  if (action === 'apply' && t.undo !== 'none') m.proposals.push({ kind: 'revert', id: p.id });
+  draw('end');
+}
 const gb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.round(n / 1e6)} MB`);
 const items = () => C.d.report.items;
 const pending = () => items().filter(i => i.sev !== 'ok');
 const have = () => C.d.chat.models.filter(m => m.installed);
 const fixLabel = f => ({ nav: 'Abrir a tela', tweak: 'Ver ajuste', open: 'Abrir no Windows' })[f?.type];
-const answer = m => mdLite(m.content, new Set([...items().map(i => i.tag), ...(m.sources || []).map(s => s.tag)]), !m.direct, m.numbers);
+const answer = m => mdLite(m.content, new Set([...items().map(i => i.tag), ...(m.sources || []).map(s => s.tag)]));
 // artigos da base técnica que a IA recebeu para esta resposta, com a fonte
 const baseBox = m => { const l = (m.sources || []).filter(s => s.kb); return l.length ? `<div class="cs-base">Base técnica consultada: ${l.map(s => `<button class="cs-cite" data-cite="${s.tag}" title="${esc(s.source || 'Orientação geral, sem fonte conferida')}">${s.tag}</button> ${esc(s.title)}${s.source ? ` <a data-source="${s.tag}" href="#">${esc(new URL(s.source).hostname.replace(/^www\./, ''))}</a>` : ''}`).join(' · ')}</div>` : ''; };
-const stamp = m => { const html = answer(m), general = html.includes('class="cs-gen"') || html.includes('class="cs-bad"'); return `${m.risky ? '<div class="cs-risk">Atenção: esta resposta fala em mexer em proteção, registro ou voltagem. Não siga sem confirmar em uma fonte confiável.</div>' : ''}${baseBox(m)}<div class="cs-stamp${general ? ' free' : ''}">${html.includes('class="cs-gen"') ? 'Laranja: afirmação sobre o seu PC sem medição citada. ' : ''}${html.includes('class="cs-bad"') ? 'Vermelho: número que não está nos dados do app. ' : ''}A IA pode errar também no que não está marcado: confira antes de mudar algo.</div>`; };
+const stamp = m => `${m.risky ? '<div class="cs-risk">Atenção: esta resposta fala em mexer em proteção, registro ou voltagem. Não siga sem confirmar em uma fonte confiável.</div>' : ''}${baseBox(m)}`;
 
 // medicoes escritas pelo codigo, acima do texto da IA
 const factsBox = m => (m.facts?.length ? `<div class="cs-facts"><b>O que foi medido sobre isso</b>${m.facts.map(f => `<div><button class="cs-cite" data-cite="${f.tag}">${f.tag}</button><span><strong>${esc(f.title)}</strong> ${esc(f.text.length > 200 ? `${f.text.slice(0, 200)}…` : f.text)}</span></div>`).join('')}</div>` : '');
@@ -38,12 +82,6 @@ function card(i) {
   return `<div class="cs-item${C.focus === i.tag ? ' hit' : ''}" data-tag="${i.tag}"><div class="cs-item-h"><span class="cs-tag">${i.tag}</span><span class="badge ${SEV[i.sev][0]}">${SEV[i.sev][1]}</span><b>${esc(i.title)}</b></div>
     <p>${esc(i.evidence)}</p>${i.how ? `<p class="how"><b>O que fazer:</b> ${esc(i.how)}</p>` : ''}
     <div class="btnrow">${fixLabel(i.fix) ? `<button class="btn small" data-fix="${i.tag}">${fixLabel(i.fix)}</button>` : ''}${have().length && i.sev !== 'ok' ? `<button class="btn small ghost" data-explain="${i.tag}">Perguntar à IA</button>` : ''}</div></div>`;
-}
-
-function pendingView() {
-  const focused = items().find(i => i.tag === C.focus && i.sev === 'ok');
-  const groups = ['critical', 'warn', 'info'].map(s => { const l = pending().filter(i => i.sev === s); return l.length ? `<h4 class="cs-group">${SEV[s][2]} · ${l.length}</h4><div class="cs-list">${l.map(card).join('')}</div>` : ''; }).join('');
-  return `${focused ? `<h4 class="cs-group">Medição citada</h4><div class="cs-list">${card(focused)}</div>` : ''}${groups || '<div class="muted-note">Nenhuma pendência no último diagnóstico.</div>'}`;
 }
 
 // instalacao e remocao dos modelos
@@ -94,9 +132,8 @@ function draw(scroll) {
   const body = $('#cs-body', root);
   if (!C.d.report) { body.innerHTML = `<div class="cs-hero"><div class="cs-orb">${SPARK}</div><h2>Diagnostique seu PC com <em>inteligência artificial</em></h2><p>Primeiro o app mede o seu computador (cerca de 30 segundos, sem alterar nada). Depois a IA explica o que fazer.</p><button class="btn primary big" data-a="diag">Fazer diagnóstico</button></div>`; return; }
   const r = C.d.report, old = Date.now() - new Date(r.at).getTime() > 6 * 3600e3, y = pageEl()?.scrollTop;
-  body.innerHTML = `<div class="cs-top"><div class="cs-seg" role="tablist"><button role="tab" data-view="chat" class="${C.view === 'chat' ? 'active' : ''}">Conversa</button><button role="tab" data-view="list" class="${C.view === 'list' ? 'active' : ''}">Pendências <span>${pending().length}</span></button></div>
-      <div class="cs-when${old ? ' old' : ''}">Diagnóstico de ${new Date(r.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · nota ${r.score} <button class="link" data-a="diag">${old ? 'Antigo: refazer' : 'Refazer'}</button></div></div>
-    ${C.view === 'list' ? pendingView() : chatView()}`;
+  body.innerHTML = `<div class="cs-top"><div class="cs-when${old ? ' old' : ''}">Diagnóstico de ${new Date(r.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · nota ${r.score} <button class="link" data-a="diag">${old ? 'Antigo: refazer' : 'Refazer'}</button></div></div>
+    ${chatView()}`;
   const page = pageEl(); if (!page) return;
   if (scroll === 'end') page.scrollTop = page.scrollHeight;
   else if (scroll === 'top') page.scrollTop = 0;
@@ -117,12 +154,14 @@ async function send(text) {
     const r = await window.api.cs.related(q); C.busy = false; if (r.error) C.error = r.error; else C.hits = r.tags;
     return draw();
   }
+  // "sim" digitado não executa nada: a confirmação é o botão do cartão
+  if (/^(sim|s|pode|ok|aplica|aplique|quero|pode sim|sim, pode)[.! ]*$/i.test(q) && C.msgs.at(-1)?.proposals?.some(p => !p.state && p.kind !== 'revert')) { C.q = ''; toast('Para confirmar, clique em Sim no cartão acima.'); return draw('end'); }
   const reply = { role: 'assistant', content: '' }, history = [...C.msgs, { role: 'user', content: q }];
   C.msgs = [...history, reply]; C.busy = true; draw('end');
   const r = await window.api.cs.ask({ key: C.key, messages: history.map(({ role, content }) => ({ role, content })) }); C.busy = false;
   if (!C.msgs.includes(reply)) return draw();
-  if (r.direct) Object.assign(reply, { content: r.text, actions: r.actions, direct: true, done: true });
-  else if (r.error || !r.text) { C.msgs = C.msgs.slice(0, -2); C.q = q; C.error = r.error || ''; } else Object.assign(reply, { content: r.text + (r.stopped ? '\n\n(interrompido)' : ''), facts: r.facts || reply.facts, actions: r.actions, sources: r.sources, numbers: r.numbers, risky: r.risky, done: true });
+  if (r.direct) Object.assign(reply, { content: r.text, actions: r.actions, proposals: r.proposals, direct: true, done: true });
+  else if (r.error || !r.text) { C.msgs = C.msgs.slice(0, -2); C.q = q; C.error = r.error || ''; } else Object.assign(reply, { content: r.text + (r.stopped ? '\n\n(interrompido)' : ''), facts: r.facts || reply.facts, actions: r.actions, proposals: r.proposals, sources: r.sources, risky: r.risky, done: true });
   draw(C.msgs.length > 2 ? 'end' : undefined);
 }
 
@@ -150,7 +189,6 @@ Pages.consult = {
   title: 'IA', icon: 'spark', state: C,
   render(r, params = {}) {
     root = r;
-    if (params.view) C.view = params.view;
     if (params.ask && C.busy) toast('A IA ainda está respondendo.');
     r.innerHTML = '<div class="cs-wrap" id="cs-body"><div class="muted-note">Lendo o diagnóstico…</div></div>';
     r.addEventListener('submit', e => { e.preventDefault(); send($('#cs-q', r).value); });
@@ -159,12 +197,13 @@ Pages.consult = {
     r.addEventListener('click', async e => {
       const link = e.target.closest('a[data-source]'); if (link) { e.preventDefault(); return window.api.cs.openSource(link.dataset.source); }
       const b = e.target.closest('button'); if (!b) return;
-      const { a, fix, install, remove, say, view, cite, explain, act } = b.dataset;
+      const { a, fix, install, remove, say, view, cite, explain, act, yes, no } = b.dataset;
+      if (yes || no) { const [i, k] = (yes || no).split(':'), m = C.msgs[i], p = m?.proposals?.[k]; if (!p) return; if (no) { p.state = 'no'; return draw(); } return accept(m, p); }
       if (act) { const [i, k] = act.split(':'), x = C.msgs[i]?.actions?.[k]; if (!x) return; return x.type === 'run' ? runTest(x) : go(x.page, x.params); }
       if (say) return send(say);
       if (view) { C.view = view; C.focus = null; return draw('top'); }
       if (cite && !/^[PB]/.test(cite)) { const src = C.msgs.flatMap(m => m.sources || []).find(x => x.tag === cite); if (src?.kb) return src.source ? window.api.cs.openSource(cite) : toast('Orientação geral do app, sem fonte externa conferida.'); if (src) go(src.go[0], src.go[1] ? { focus: src.go[1] } : undefined); return; }
-      if (cite) { C.view = 'list'; C.focus = cite; draw('top'); return $(`.cs-item[data-tag="${cite}"]`, r)?.scrollIntoView({ block: 'center' }); }
+      if (cite) { const it = items().find(i => i.tag === cite); return go('diag', it?.id ? { focus: it.id } : undefined); }   // a pendência fica no Diagnóstico, não numa segunda lista
       if (explain) { const i = items().find(x => x.tag === explain); return send(`Explique a pendência ${i.tag} (${i.title}) e o que eu devo fazer.`); }
       if (fix) { const f = items().find(i => i.tag === fix).fix; return f.type === 'nav' ? go(f.page) : f.type === 'tweak' ? go('tweaks', { focus: f.id }) : window.api.openSettings(f.uri); }
       if (install) { C.error = ''; C.pct = 0; C.d.chat.installing = install; draw(); const res = await window.api.cs.install(install); C.error = res.error || ''; return refresh(); }
@@ -177,9 +216,10 @@ Pages.consult = {
       else if (a === 'new') { C.msgs = []; C.error = ''; draw('top'); }
     });
     if (C.d) draw();
-    if (!C.warned) {   // uma vez por abertura do app
+    if (!C.warned && localStorage.getItem('alchemy.aviso-ia') !== 'oculto') {   // uma vez por abertura do app, até o dono pedir para não ver
       C.warned = true;
-      confirmModal('Conteúdo gerado por IA', '<p>O que aparece nesta tela é escrito por uma inteligência artificial que roda no seu PC e <b>pode ter erros</b>: afirmações falsas ditas com segurança, interpretações erradas das medições e conselhos que não servem para o seu caso.</p><p>Não assumimos responsabilidade por erros causados pela análise ou pela fala da IA. Confira antes de mudar qualquer coisa no PC.</p><p class="s">Na conversa, o sublinhado laranja marca afirmações sobre o seu PC sem medição citada, e o vermelho marca números que não estão nos dados do app. O que não está marcado também pode estar errado.</p>', 'Entendi', true);
+      confirmModal('Conteúdo gerado por IA', '<p>O que aparece nesta tela é escrito por uma inteligência artificial que roda no seu PC e <b>pode ter erros</b>: afirmações falsas ditas com segurança, interpretações erradas das medições e conselhos que não servem para o seu caso.</p><p>Não assumimos responsabilidade por erros causados pela análise ou pela fala da IA. Confira antes de mudar qualquer coisa no PC.</p><label class="check" style="margin-top:6px"><input type="checkbox" id="cs-hide-warn"><span>Não mostrar este aviso novamente</span></label>', 'Entendi', true)
+        .then(() => { if ($('#cs-hide-warn')?.checked) localStorage.setItem('alchemy.aviso-ia', 'oculto'); });
     }
     refresh().then(() => {   // pergunta vinda de um botão "Analisar com IA": conversa nova
       if (!params.ask || C.busy || root !== r) return;

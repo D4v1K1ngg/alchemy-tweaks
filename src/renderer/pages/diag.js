@@ -21,10 +21,11 @@ function fixButton(f) {
 // ganho esperado x esforco: critico vence alerta; com correcao automatica (tweak) vem antes de correcao manual
 const rank = f => (f.sev === 'critical' ? 100 : f.sev === 'warn' ? 50 : 0) + (f.fix?.type === 'tweak' ? 20 : f.fix ? 10 : 0);
 const ago = iso => { const m = Math.max(0, (Date.now() - new Date(iso)) / 60000); return m < 2 ? 'agora há pouco' : m < 60 ? `há ${Math.round(m)} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} dia(s)`; };
+const topThree = r => r.findings.filter(f => f.sev === 'critical' || f.sev === 'warn').sort((a, b) => rank(b) - rank(a)).slice(0, 3);
 function firstPanel(r) {
-  const top = r.findings.filter(f => f.sev === 'critical' || f.sev === 'warn').sort((a, b) => rank(b) - rank(a)).slice(0, 3);
+  const top = topThree(r);
   if (!top.length) return '';
-  return `<div class="panel dg-first"><div class="panel-h"><h3>Faça isto primeiro</h3><span>os ${top.length} de maior ganho e menor esforço</span></div>${top.map((f, i) => `<div class="dg-fi"><i>${i + 1}</i><div><b>${esc(f.title)}</b><span>${esc(f.fix?.type === 'manual' ? f.fix.text : f.impact || f.evidence)}</span></div>${fixButton(f)}</div>`).join('')}</div>`;
+  return `<div class="panel dg-first"><div class="panel-h"><h3>Faça isto primeiro</h3><span>os ${top.length} de maior ganho e menor esforço</span></div>${top.map((f, i) => `<div class="dg-fi" data-fid="${esc(f.id)}"><i>${i + 1}</i><div><b>${esc(f.title)}</b><span>${esc(f.fix?.type === 'manual' ? f.fix.text : f.impact || f.evidence)}</span></div>${fixButton(f)}</div>`).join('')}</div>`;
 }
 
 // etapas na ordem em que sao mostradas; cada uma lista o que de fato e verificado
@@ -112,7 +113,7 @@ function idleHero() {
 function row(f) {
   const x = f.fix, first = x && fixButton(f).match(/<button[\s\S]*?<\/button>/)?.[0];
   return `<details class="dg-row ${f.sev}" data-id="${esc(f.id)}" ${D.open.has(f.id) ? 'open' : ''}><summary><i></i><div><b>${esc(f.title)}</b><span>${esc(f.evidence)}</span></div><em>${esc(AREA_NAME[f.area])}</em>${f.sev !== 'ok' && first ? first.replace('btn small', 'btn small dg-act') : ''}</summary>
-    <div class="dg-more"><p>${esc(f.evidence)}</p>${f.impact ? `<p><b>Impacto:</b> ${esc(f.impact)}</p>` : ''}${x?.type === 'manual' ? `<p><b>O que fazer:</b> ${esc(x.text)}</p>` : ''}${x?.type === 'tweak' ? `<div class="btnrow">${fixButton(f)}</div>` : ''}</div></details>`;
+    <div class="dg-more"><p>${esc(f.evidence)}</p>${f.impact ? `<p><b>Impacto:</b> ${esc(f.impact)}</p>` : ''}${x?.type === 'manual' ? `<p><b>O que fazer:</b> ${esc(x.text)}</p>` : ''}<div class="btnrow">${x?.type === 'tweak' ? fixButton(f) : ''}${f.sev !== 'ok' ? aiButton(`Explique a pendência ${f.title} e o que eu devo fazer.`, 'Perguntar à IA') : ''}</div></div></details>`;
 }
 // seção recolhida: o título diz quantos itens há; abre só quando interessa
 const fold = (id, title, note, body, extra = '') => `<details class="dg-fold" data-id="fold:${id}" ${D.open.has(`fold:${id}`) ? 'open' : ''}><summary><b>${title}</b><span>${note}</span>${extra}</summary><div>${body}</div></details>`;
@@ -123,12 +124,13 @@ function lower(r) {
     const list = sorted.filter(f => f.area === D.area);
     return `<div class="panel dg-block"><div class="panel-h"><h3>${esc(AREA_NAME[D.area])}</h3><button class="btn ghost small" data-area="all">Ver tudo</button></div>${list.map(row).join('')}</div>`;
   }
-  const bad = sorted.filter(f => f.sev === 'critical' || f.sev === 'warn'), info = sorted.filter(f => f.sev === 'info'), ok = sorted.filter(f => f.sev === 'ok');
+  // o que já está em "Faça isto primeiro" não se repete logo abaixo
+  const above = new Set(topThree(r).map(f => f.id)), badAll = sorted.filter(f => f.sev === 'critical' || f.sev === 'warn'), bad = badAll.filter(f => !above.has(f.id)), info = sorted.filter(f => f.sev === 'info'), ok = sorted.filter(f => f.sev === 'ok');
   const c = D.changes, rc = r.recommendation, p = r.processes;
   const changed = c && (c.resolved.length || c.added.length) ? `<p class="dg-changed">Desde a análise anterior: ${[c.resolved.length && `<b class="res">${c.resolved.length} resolvido(s)</b> (${c.resolved.map(x => esc(x.title)).join('; ')})`, c.added.length && `<b class="new">${c.added.length} novo(s)</b> (${c.added.map(x => esc(x.title)).join('; ')})`].filter(Boolean).join(' · ')}</p>` : '';
   const proc = (title, list, value) => `<div><h4>${title}</h4>${(list || []).map(x => `<div class="kvrow"><span>${esc(x.name)}${x.n > 1 ? ` <small>×${x.n}</small>` : ''}</span><b>${value(x)}</b></div>`).join('')}</div>`;
   return `${changed}
-    <div class="panel dg-block"><div class="panel-h"><h3>Precisa de atenção</h3><span>${bad.length ? `${bad.length} item(ns)` : ''}</span></div>${bad.length ? bad.map(row).join('') : '<p class="muted-note">Nada pede atenção agora.</p>'}</div>
+    ${bad.length || !badAll.length ? `<div class="panel dg-block"><div class="panel-h"><h3>${above.size ? 'Outros pontos de atenção' : 'Precisa de atenção'}</h3><span>${bad.length ? `${bad.length} item(ns)` : ''}</span></div>${bad.length ? bad.map(row).join('') : '<p class="muted-note">Nada pede atenção agora.</p>'}</div>` : ''}
     <div class="panel dg-block dg-folds">
       ${info.length ? fold('info', 'Vale saber', `${info.length} observação(ões)`, info.map(row).join('')) : ''}
       ${ok.length ? fold('ok', 'Está tudo certo', `${ok.length} verificação(ões)`, ok.map(row).join('')) : ''}
@@ -152,6 +154,8 @@ function paint() {
     stageTick(); return;
   }
   if (!r) { box.innerHTML = idleHero(); $('#dg-first', root).onclick = run; return; }
+  let flash = null;   // pedido por outra tela (ex.: uma citação da IA): abre a linha e mostra onde está
+  if (D.focus) { const f = r.findings.find(x => x.id === D.focus); D.focus = null; if (f) { flash = f.id; D.area = 'all'; D.open.add(f.id); if (f.sev === 'info' || f.sev === 'ok') D.open.add(`fold:${f.sev}`); } }
   const delta = D.prev ? r.overall - D.prev.overall : null;
   const nIssues = r.findings.filter(f => f.sev === 'warn' || f.sev === 'critical').length;
   const fixes = tweakFixes();
@@ -166,6 +170,7 @@ function paint() {
     </div>
     ${firstPanel(r)}${lower(r)}`;
 
+  if (flash) { const row = [...box.querySelectorAll('details.dg-row, .dg-fi')].find(d => (d.dataset.id || d.dataset.fid) === flash); if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 2500); } }
   box.querySelectorAll('[data-area]').forEach(b => (b.onclick = () => { D.area = D.area === b.dataset.area ? 'all' : b.dataset.area; paint(); }));
   box.querySelectorAll('details[data-id]').forEach(d => (d.ontoggle = () => (d.open ? D.open.add(d.dataset.id) : D.open.delete(d.dataset.id))));
   $('#dg-rec-go', box)?.addEventListener('click', e => { e.preventDefault(); go('tweaks', { select: r.recommendation.ids }); });
@@ -192,7 +197,7 @@ window.api.diag.onEvent(ev => { if (ev.type === 'area') D.areaRes[ev.area] = ev.
 Pages.diag = {
   title: 'Diagnóstico', icon: 'diag',
   render(r, params = {}) {
-    root = r;
+    root = r; if (params.focus) D.focus = params.focus;
     r.innerHTML = `<div class="nw"><div class="page-head"><h1>Diagnóstico do PC</h1><div id="dg-machine" class="sub-note dg-machine"></div>
       <button class="btn ghost small" id="dg-export" hidden>Exportar relatório</button><button class="btn primary" id="dg-run" hidden>Analisar PC</button></div><div id="dg-body"></div></div>`;
     $('#dg-run', r).onclick = run;

@@ -52,6 +52,29 @@ function addLog(line) {
   pre.scrollTop = pre.scrollHeight;
 }
 
+function showName(name) {
+  S.name = name || '';
+  const shown = S.name || S.user || 'Alchemy Tweaks';
+  $('#railName').textContent = shown; $('#railAvatar').textContent = shown.slice(0, 1).toUpperCase();
+}
+
+const FEATURES = [
+  ['diag', 'Diagnóstico e Check-up', 'mede o PC e mostra o que fazer primeiro, sem alterar nada na análise'],
+  ['tweaks', 'Ajustes do Windows', 'cada um com risco e benefício; o app guarda o valor anterior para você reverter'],
+  ['spark', 'IA no seu PC', 'conversa sobre as medições, roda sem internet e só age quando você clica em Sim'],
+  ['bench', 'Desempenho e jogos', 'captura FPS, compara antes e depois e diz se um ajuste valeu a pena'],
+];
+// boas-vindas: na primeira abertura, e de novo ao clicar no nome
+async function welcome() {
+  await confirmModal(S.name ? `Olá, ${S.name}!` : 'Bem-vindo ao Alchemy Tweaks', `<p>Um app para entender e otimizar o seu PC com medições, não com promessas.</p>
+    <div class="wl-list">${FEATURES.map(([ic, t, s]) => `<div>${icon(ic)}<span><b>${t}</b><small>${s}</small></span></div>`).join('')}</div>
+    <label class="wl-name">Como posso te chamar? <small>(opcional)</small><input id="wl-name" class="inp" maxlength="30" autocomplete="off" value="${esc(S.name || '')}" placeholder="Seu nome"></label>
+    <p class="s">O nome e as medições ficam só neste PC. Nada é alterado sem a sua confirmação.</p>`, 'Começar', true);
+  const p = await window.api.profile.set($('#wl-name')?.value || '');
+  showName(p.name);
+  if (current === 'home') go('home');
+}
+
 (async function init() {
   const d = await window.api.init();
   S.resume = d.resume; Object.assign(S, { tweaks: d.tweaks, profiles: d.profiles, applied: d.applied, admin: d.admin, version: d.version });
@@ -64,15 +87,17 @@ function addLog(line) {
   $('#adminChip').className = d.admin ? 'ok' : 'warn';
   $('#adminChip').textContent = d.admin ? 'Administrador' : 'Sem administrador';
   S.user = d.user; S.host = d.host;
-  $('#railName').textContent = d.user || 'Alchemy Tweaks';
-  $('#railAvatar').textContent = String(d.user || 'A').slice(0, 1).toUpperCase();
-  $('#railBell').onclick = () => go('consult', { view: 'list' });
+  const profile = await window.api.profile.get();
+  showName(profile?.name);
+  for (const x of [$('#railAvatar'), $('#railName')]) { x.style.cursor = 'pointer'; x.title = 'Mudar o seu nome e rever a apresentação'; x.onclick = () => welcome(); }
+  $('#railBell').onclick = () => go('diag');
   $('#railSearch').onkeydown = e => {   // Enter leva o texto para a busca da tela Tweaks
     if (e.key !== 'Enter') return; const q = e.target.value; e.target.value = '';
     go('tweaks'); Pages.tweaks.focusSearch(); const box = $('#tw-search'); if (box) { box.value = q; box.dispatchEvent(new Event('input', { bubbles: true })); }
   };
   railScore();
   $('#adminBanner').hidden = d.admin;
+  if (!profile) welcome();
   $('#btnAdmin').onclick = () => window.api.relaunchAdmin();
   $('#btnTheme').onclick = () => { Theme.toggle(); window.api.syncTitlebar(); drawArt(); if (current === 'network') drawSoon(); };
   $('#btnHardware').onclick = () => go('hardware');

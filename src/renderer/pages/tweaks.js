@@ -108,7 +108,7 @@ function updateBar() {
   $('#selCount', root).textContent = n; markProfiles(); $('#btnNone', root).hidden = !n;
   $('#selRisk', root).innerHTML = RISK_ORDER.filter(r => counts[r]).map(r => `<span class="badge ${RISK[r][0]}">${counts[r]} ${RISK[r][1].toLowerCase()}</span>`).join(' ');
   const off = !n || T.busy || !S.admin;
-  $('#btnApply', root).disabled = off; $('#btnRevert', root).disabled = off;
+  $('#btnApply', root).disabled = off; $('#btnRevert', root).disabled = off; $('#btnMeasure', root).disabled = off;
 }
 
 async function run(action) {
@@ -132,7 +132,7 @@ async function run(action) {
   if (res.error) { Progress.finish({ ok: false, title: 'Não foi possível executar', text: res.error }); }
   else {
     S.applied = res.applied;
-    Progress.finish({ ok: res.fail === 0, title: `${action === 'apply' ? 'Aplicação' : 'Reversão'} concluída`, text: `${res.ok} concluído(s)${res.fail ? `, ${res.fail} com falha` : ''}`, rows: RUN.fails });
+    Progress.finish({ ok: res.fail === 0, title: `${action === 'apply' ? 'Aplicação' : 'Reversão'} concluída`, text: `${res.ok} concluído(s)${res.fail ? `, ${res.fail} com falha` : ''}${action === 'apply' && res.ok ? '. Quer saber se valeu a pena? Use “Aplicar e medir”: o app mede antes e depois e diz se melhorou.' : ''}`, rows: RUN.fails });
   }
   RUN = null;
   if (root?.isConnected) { renderList(); updateBar(); }
@@ -163,7 +163,7 @@ Pages.tweaks = {
       <div class="actionbar">
         <div class="summary"><b id="selCount">0</b> selecionados <span id="selRisk"></span> <button id="btnNone" class="link" hidden>limpar</button></div>
         <label class="check"><input type="checkbox" id="chkRestore" checked><span>Criar ponto de restauração</span></label>
-        <button id="btnRevert" class="btn" disabled>Reverter</button><button id="btnApply" class="btn primary" disabled>Aplicar</button>
+        <button id="btnRevert" class="btn" disabled>Reverter</button><button id="btnMeasure" class="btn" disabled title="Mede antes e depois de aplicar e diz se melhorou, ficou igual ou piorou">Aplicar e medir</button><button id="btnApply" class="btn primary" disabled>Aplicar</button>
       </div></div>`;
     if (params.profile) applyProfile(params.profile, true);
     if (params.select) { T.sel = new Set(params.select.filter(id => byId(id) && allowed(byId(id)))); T.cat = 'all'; T.filter = 'selected'; toast(`${T.sel.size} tweaks de rede selecionados — revise e clique em Aplicar`); }
@@ -175,6 +175,7 @@ Pages.tweaks = {
     const s = $('#tw-search', r); s.value = T.q; s.oninput = e => { T.q = e.target.value; renderList(); };
     $('#btnNone', r).onclick = () => { T.sel.clear(); renderList(); updateBar(); };
     $('#btnApply', r).onclick = () => run('apply');
+    $('#btnMeasure', r).onclick = () => go('lab', { pick: [...T.sel], auto: true });
     $('#btnRevert', r).onclick = () => run('remove');
     if (params.profile) toast(`Perfil ${params.profile}: ${T.sel.size} tweaks selecionados — revise e clique em Aplicar`);
   },

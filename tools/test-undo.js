@@ -63,6 +63,31 @@ foreach ($a in @(Get-NetAdapter | Where-Object Status -eq 'Up' | Select-Object -
     await run(`Unregister-ScheduledTask -TaskName '${T}' -Confirm:$false -ErrorAction SilentlyContinue`);
     if (j.results[0].ok) assert(j.results.every(r => r.ok), JSON.stringify(j.results)); else console.log('tarefa de teste pulada (sem administrador)');
 
+    // 6c) #114 (memória virtual): o script antigo gravava na classe WMI e sempre falhava. Aqui o CIM é falso (nada muda
+    // no PC); o valor PagingFiles de verdade é só lido e guardado
+    const m = e.byId.get('114');
+    const k = await run(`${isolate}
+$global:FakeAuto = $false
+function Get-CimInstance { [pscustomobject]@{ AutomaticManagedPagefile = $global:FakeAuto } }
+function Set-CimInstance { $global:FakeAuto = $true }
+Start-Capture '114' $true
+Add-ExtraCapture '114'
+${m.apply}
+if (-not $global:FakeAuto) { throw 'nao mudou' }
+if (@(Get-CaptureItems '114').Count -ne 1) { throw 'nao guardou o PagingFiles' }
+$global:CaptureId = $null
+Invoke-Revert '114' {
+${m.remove}
+}
+if (Get-TweakRollbackSnapshot 'auto:114') { throw 'nao apagou' }`,
+      `${isolate}
+Invoke-Revert '114' {
+${m.remove}
+}`);
+    assert(k.results[0].ok, `${k.results[0].error} ${k.out.join(' | ')}`);
+    assert(!k.results[1].ok && /Sem valor guardado/.test(k.results[1].error), 'sem valor guardado não pode fingir que reverteu');
+    assert(!e.tweaks.some(t => /\[wmiclass\]/i.test(t.apply + t.remove)), 'propriedade gravada na classe WMI não funciona');
+
     // 7) o script gerado do catálogo guarda no apply só o que ainda não consta aplicado e envolve a reversão
     assert(/Start-Capture '01' \$true/.test(e.buildScript(['01'], 'apply')) && /Start-Capture '01' \$false/.test(e.buildScript(['01'], 'apply', { '01': 1 })) && /Invoke-Revert '01'/.test(e.buildScript(['01'], 'remove')));
     for (const t of e.tweaks) assert(/Get-TweakRollbackSnapshot/.test(t.apply) || !/(?<!Save-)Set-TweakRollbackSnapshot\s+["']/.test(t.apply), `#${t.id} regrava o original`);

@@ -31,7 +31,7 @@ Como conversar:
 - Desenvolva a conversa: normalmente de 3 a 6 parágrafos. Pergunta simples pode ter resposta menor. Não repita a mesma ideia.
 - Use o seu conhecimento geral à vontade, inclusive para especular, deixando claro quando é palpite ("na minha opinião", "meu palpite é", "em geral"). Não precisa se calar por não ter certeza.
 - O que for deste PC vem dos dados abaixo: ponha a etiqueta no fim da frase, como [P1], [B3] ou [C1]. Copie os números exatamente como estão.
-- Se o que a pessoa contar não bater com os dados, diga isso, sem concordar só para agradar.
+- Se o que a pessoa contar não bater com os dados, ou a ideia dela estiver errada, diga isso com clareza, sem concordar só para agradar e sem inventar um mecanismo que apoie a ideia.
 - Considere o que já foi conversado e, quando fizer sentido, termine com uma pergunta ou um ponto para debater.
 - Sem formato de relatório e sem títulos. Use lista só quando ajudar, como passos ou quando pedirem uma análise.
 
@@ -77,9 +77,15 @@ function history(messages) {
 }
 
 // as medicoes do assunto vao junto da ultima pergunta: e onde o modelo mais presta atencao
+// "entendi certo?", "então se eu…, o Windows…?": o modelo tendia a responder "exatamente" a uma ideia errada
+const CHECKING = /entendi (certo|corretamente|direito)|se (eu )?entendi|(isso )?(esta|está) (certo|correto)|(ent[aã]o|quer dizer que)[^?]*\?|(correto|certo|verdade|n[eé])\s*\?/i;
 function remind(turns, facts) {
+  let last = turns.at(-1);
+  if (last && CHECKING.test(last.content)) {
+    last = { ...last, content: `${last.content}\n\n(Eu estou conferindo uma ideia minha e ela pode estar errada. Comece dizendo se está certa, certa só em parte ou errada. Se não for verdade, diga "não exatamente" e explique o que acontece de fato. Se você não tiver certeza, diga que não tem.)` };
+    turns = [...turns.slice(0, -1), last];
+  }
   if (!facts?.length) return turns;
-  const last = turns.at(-1);
   return [...turns.slice(0, -1), { ...last, content: `${last.content}\n\n(Medições do app sobre este assunto, para usar na conversa. Não as contradiga; se o que eu contei não bater com elas, avise:\n${facts.map(f => `[${f.tag}] ${f.title}: ${f.text}`).join('\n')})` }];
 }
 

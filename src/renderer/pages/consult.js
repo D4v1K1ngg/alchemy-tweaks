@@ -146,6 +146,14 @@ async function refresh() {
   draw();
 }
 
+// o que já foi oferecido nesta conversa não reaparece, a menos que o dono peça
+const ASKING = /\b(aplic|revert|desfaz|fa[cç]a|rod[ea]|test|diagn|mostr|ver o ajuste)/i;
+function fresh(list, question) {
+  if (!list?.length || ASKING.test(question)) return list;
+  const seen = new Set(C.msgs.flatMap(m => (m.proposals || []).map(p => `${p.kind}:${p.id || p.test || ''}`)));
+  return list.filter(p => !seen.has(`${p.kind}:${p.id || p.test || ''}`));
+}
+
 async function send(text) {
   const q = String(text || '').trim(); if (!q || C.busy) return;
   C.error = ''; C.q = ''; C.view = 'chat'; C.models = false;
@@ -161,7 +169,7 @@ async function send(text) {
   const r = await window.api.cs.ask({ key: C.key, messages: history.map(({ role, content }) => ({ role, content })) }); C.busy = false;
   if (!C.msgs.includes(reply)) return draw();
   if (r.direct) Object.assign(reply, { content: r.text, actions: r.actions, proposals: r.proposals, direct: true, done: true });
-  else if (r.error || !r.text) { C.msgs = C.msgs.slice(0, -2); C.q = q; C.error = r.error || ''; } else Object.assign(reply, { content: r.text + (r.stopped ? '\n\n(interrompido)' : ''), facts: r.facts || reply.facts, actions: r.actions, proposals: r.proposals, sources: r.sources, risky: r.risky, done: true });
+  else if (r.error || !r.text) { C.msgs = C.msgs.slice(0, -2); C.q = q; C.error = r.error || ''; } else Object.assign(reply, { content: r.text + (r.stopped ? '\n\n(interrompido)' : ''), facts: r.facts || reply.facts, actions: r.actions, proposals: fresh(r.proposals, q), sources: r.sources, risky: r.risky, done: true });
   draw(C.msgs.length > 2 ? 'end' : undefined);
 }
 

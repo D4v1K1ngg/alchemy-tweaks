@@ -211,6 +211,20 @@ if (-not $snap) { Write-Output 'Sem snapshot salvo: este tweak nao esta aplicado
   // o original guardava o valor "anterior" a cada aplicacao: reaplicar perdia o verdadeiro original
   for (const t of tweaks) if (!/Get-TweakRollbackSnapshot/.test(t.apply)) t.apply = t.apply.replace(/Set-TweakRollbackSnapshot(?= ["'])/g, 'Save-OriginalSnapshot');
 
+  // #114: o original gravava a propriedade na CLASSE WMI (e nao no objeto) e sempre falhava. Agora muda a instancia,
+  // confere, e da para desfazer: o valor PagingFiles anterior e guardado (Add-ExtraCapture)
+  fix('114', {
+    apply: `$cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+if ($cs.AutomaticManagedPagefile) { Write-Output 'A memoria virtual ja e gerenciada pelo Windows: nada a mudar.' } else {
+  Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = $true } -ErrorAction Stop
+  if (-not (Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile) { throw 'O Windows nao aceitou a mudanca.' }
+  Write-Output 'Feito. Vale depois de reiniciar o PC.'
+}`,
+    remove: `if (-not (Get-TweakRollbackSnapshot 'auto:114')) { throw 'Sem valor guardado para devolver: ajuste a memoria virtual em Propriedades do Sistema, Desempenho, Avancado.' }
+Write-Output 'Devolvendo a configuracao anterior da memoria virtual; vale depois de reiniciar o PC.'`,
+    riskMsg: 'O Windows passa a escolher o tamanho do arquivo de paginação; o valor manual que você tinha fica guardado. Só vale depois de reiniciar.',
+  });
+
   // evidencia + notas
   for (const t of tweaks) {
     for (const k of ['nome', 'desc', 'riskMsg', 'benefit']) t[k] = accent(t[k]);

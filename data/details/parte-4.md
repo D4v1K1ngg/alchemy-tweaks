@@ -29,10 +29,10 @@ MAL: os solucionadores de problemas e diagnósticos de rede e desempenho deixam 
 PARA QUEM: quase ninguém.
 
 ## 114
-FAZ: devolve ao Windows o controle do arquivo de paginação (tamanho automático).
-BOM: evita jogos e programas fechando por falta de memória virtual e permite despejos de falha.
-MAL: o arquivo pode ocupar alguns gigabytes; sem desfazer automático: para voltar ao manual, configure nas propriedades do sistema.
-PARA QUEM: quem tinha o arquivo desligado ou pequeno demais. É a configuração recomendada.
+FAZ: devolve ao Windows o controle do arquivo de paginação (tamanho automático). Vale depois de reiniciar.
+BOM: evita jogos e programas fechando por falta de memória virtual quando o tamanho manual é pequeno ou foi desligado, e permite despejos de falha.
+MAL: o arquivo pode mudar de tamanho sozinho e ocupar alguns gigabytes. Quem tem um tamanho manual folgado não ganha desempenho com a troca.
+PARA QUEM: quem tinha o arquivo desligado ou pequeno demais. É o padrão do Windows.
 
 ## 115
 FAZ: grava DisableCache=1 no cache de compatibilidade de aplicativos.

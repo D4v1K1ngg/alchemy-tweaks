@@ -141,6 +141,7 @@ function Add-ExtraCapture {
         '83'  { Get-NetAdapterLso -ErrorAction SilentlyContinue | ForEach-Object { Add-Capture -Type 'lso' -Name $_.Name } }
         '84'  { Get-NetAdapterAdvancedProperty -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like '*Interrupt Moderation*' } | ForEach-Object { Add-Capture -Type 'adv' -Name $_.Name -Keyword $_.RegistryKeyword } }
         '106' { Add-Capture -Type 'mp' -Name 'ScanScheduleDay' }
+        '114' { Add-Capture -Type 'reg' -Path 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name 'PagingFiles' }
         '112' { 'Domain', 'Private', 'Public' | ForEach-Object { Add-Capture -Type 'fw' -Name $_ } }
     }
 }

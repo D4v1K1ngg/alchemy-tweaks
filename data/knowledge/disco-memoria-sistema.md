@@ -93,3 +93,10 @@ PALAVRAS: backup, ponto de restauracao, antes de formatar, perder arquivos
 CORRIGIR: copie documentos, fotos e saves para outro disco ou nuvem; crie um ponto de restauração antes de ajustes; anote chaves e logins.
 CONFIRMAR: abra alguns arquivos da cópia.
 EVITAR: tratar ponto de restauração como backup: ele não guarda seus arquivos pessoais. O app tem um checklist em Configurar PC.
+
+## N61 | Mitos sobre memória virtual e RAM
+PALAVRAS: arquivo de paginacao grande, memoria virtual manual, calculo de memoria virtual, valor de memoria virtual, limpador de ram, paginacao prioriza disco, liberar ram, mito
+ACHADOS: disk.pagefile
+SINTOMA: tamanho grande do arquivo de paginação NÃO faz o Windows preferir o disco à RAM: só aumenta o limite de memória que os programas podem reservar e ocupa espaço. O que leva dados ao disco é falta de RAM.
+CORRIGIR: tamanho manual folgado é válido; o automático é o mais simples. Nenhum dos dois cura travadas quando sobra memória.
+EVITAR: tratar fórmulas de "tantas vezes a RAM" como regra, desligar a paginação, usar limpadores de RAM: memória livre usada como cache é normal.

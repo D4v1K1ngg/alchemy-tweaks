@@ -5,7 +5,8 @@ const G = require('../src/consultant-guide'), eng = require('../src/engine'), { 
 const of = (q, a, applied = {}, actions) => G.proposals(q, a, { tweaks: eng.tweaks, applied, undoOf, actions });
 const kinds = l => l.map(p => `${p.kind}:${p.id || p.test || ''}`).join(',');
 assert.strictEqual(kinds(of('o que recomenda?', 'Você pode aplicar o ajuste #140 na aba Tweaks.')), 'apply:140');
-assert.strictEqual(kinds(of('o que recomenda?', 'Aplique o #114.')), 'view:114');   // sem volta: não aplica daqui
+assert.strictEqual(kinds(of('o que recomenda?', 'Aplique o #87.')), 'view:87');   // sem volta: não aplica daqui
+assert.strictEqual(kinds(of('o que recomenda?', 'Aplique o #114.')), 'apply:114');   // passou a ter volta
 assert.strictEqual(kinds(of('aplica o ajuste 147 pra mim', 'Claro, confirme abaixo.')), 'apply:147');
 assert.strictEqual(kinds(of('o que recomenda?', 'Veja o #147.', { 147: 1 })), '');          // já aplicado: não oferece de novo
 assert.strictEqual(kinds(of('reverte o #147', 'Certo.', { 147: 1 })), 'revert:147');

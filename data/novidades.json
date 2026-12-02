@@ -1,5 +1,16 @@
 [
   {
+    "versao": "5.17.1",
+    "data": "2026-12-02",
+    "titulo": "Memória virtual corrigida e uma IA que corrige você",
+    "itens": [
+      "**Ajuste #114 corrigido:** ele sempre falhava. Agora aplica, confere e pode ser desfeito, devolvendo a sua configuração manual (vale depois de reiniciar).",
+      "**“Entendi certo?”:** a IA diz se está certo, em parte ou errado, em vez de só concordar.",
+      "**Mitos de memória virtual e RAM** entraram na base técnica.",
+      "Um cartão já oferecido na conversa não reaparece, a menos que você peça."
+    ]
+  },
+  {
     "versao": "5.17.0",
     "data": "2026-12-02",
     "titulo": "Valeu a pena? E uma IA que age quando você deixa",

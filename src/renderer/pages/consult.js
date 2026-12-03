@@ -1,7 +1,7 @@
 // Tela IA (antigo Consultor): a conversa com a IA é o centro da tela; as pendências do diagnóstico ficam numa segunda visão.
 // Com um modelo instalado há conversa; só com o assistente, a busca mostra as medições relacionadas (sem texto gerado).
 (() => {
-const C = { d: null, msgs: [], key: null, q: '', busy: false, error: '', hits: null, pct: 0, at: null, view: 'chat', focus: null, models: false };
+const C = { d: null, chatId: null, saved: [], openedAt: null, msgs: [], key: null, q: '', busy: false, error: '', hits: null, pct: 0, at: null, view: 'chat', focus: null, models: false };
 let root;
 const SEV = { critical: ['r-alto', 'Crítico', 'Críticas'], warn: ['r-exp', 'Atenção', 'Pedem atenção'], info: ['applied', 'Informação', 'Vale saber'], ok: ['r-baixo', 'Ok', 'Está bem'] };
 const SPARK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.3L20.5 10.5l-6.3 2.2L12 19l-2.2-6.3L3.500 10.500l6.300-2.200zM19 15l.9 2.6 2.600.9-2.600.9L19 22l-.9-2.6-2.600-.9 2.600-.9z"/></svg>';
@@ -110,7 +110,7 @@ function composer(ph, label) {
       ${C.busy && list.length && (!C.testing || STOPS[C.testing.test]) ? '<button type="button" class="btn" data-a="stop">Parar</button>' : `<button class="btn primary" ${C.busy ? 'disabled' : ''}>${label}</button>`}</form>
     ${list.length ? `<div class="cs-meta"><span>Conteúdo gerado por IA: pode ter erros, e não os assumimos.</span>
       ${list.length > 1 ? `<select id="cs-model" class="select" aria-label="Modelo" ${C.busy ? 'disabled' : ''}>${list.map(m => `<option value="${m.key}" ${m.key === C.key ? 'selected' : ''}>${esc(m.name)}${m.experimental ? ' · experimental' : ''}</option>`).join('')}</select>` : `<span>${esc(list[0].name)}${list[0].experimental ? ' · experimental' : ''}</span>`}
-      ${C.msgs.length && !C.busy ? '<button class="link" data-a="new">Nova conversa</button>' : ''}<button class="link" data-a="models">Modelos</button></div>` : ''}</div>`;
+      <button class="link" data-a="models">Modelos</button></div>` : ''}</div>`;
 }
 
 function chatView() {
@@ -132,8 +132,8 @@ function draw(scroll) {
   const body = $('#cs-body', root);
   if (!C.d.report) { body.innerHTML = `<div class="cs-hero"><div class="cs-orb">${SPARK}</div><h2>Diagnostique seu PC com <em>inteligência artificial</em></h2><p>Primeiro o app mede o seu computador (cerca de 30 segundos, sem alterar nada). Depois a IA explica o que fazer.</p><button class="btn primary big" data-a="diag">Fazer diagnóstico</button></div>`; return; }
   const r = C.d.report, old = Date.now() - new Date(r.at).getTime() > 6 * 3600e3, y = pageEl()?.scrollTop;
-  body.innerHTML = `<div class="cs-top"><div class="cs-when${old ? ' old' : ''}">Diagnóstico de ${new Date(r.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · nota ${r.score} <button class="link" data-a="diag">${old ? 'Antigo: refazer' : 'Refazer'}</button></div></div>
-    ${chatView()}`;
+  body.innerHTML = `<div class="cs-top"><div class="cs-tools"><button class="btn small${C.view === 'history' ? ' primary' : ''}" data-a="history">${C.view === 'history' ? 'Voltar à conversa' : 'Histórico'}</button>${C.msgs.length ? '<button class="btn small" data-a="new">Nova conversa</button>' : ''}</div><div class="cs-when${old ? ' old' : ''}">Diagnóstico de ${new Date(r.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · nota ${r.score} <button class="link" data-a="diag">${old ? 'Antigo: refazer' : 'Refazer'}</button></div></div>
+    ${C.view === 'history' ? historyView() : `${C.openedAt && C.msgs.length ? `<p class="s cs-center">Conversa de ${when(C.openedAt)}: as medições citadas são daquele momento.</p>` : ''}${chatView()}`}`;
   const page = pageEl(); if (!page) return;
   if (scroll === 'end') page.scrollTop = page.scrollHeight;
   else if (scroll === 'top') page.scrollTop = 0;
@@ -142,7 +142,7 @@ function draw(scroll) {
 
 async function refresh() {
   C.d = await window.api.cs.get();
-  if (C.d.report?.at !== C.at) { C.at = C.d.report?.at; C.msgs = []; C.hits = null; C.focus = null; }   // diagnostico novo, conversa nova
+  if (C.d.report?.at !== C.at) { C.at = C.d.report?.at; reset(); C.hits = null; C.focus = null; }   // diagnostico novo, conversa nova
   draw();
 }
 
@@ -152,6 +152,25 @@ function fresh(list, question) {
   if (!list?.length || ASKING.test(question)) return list;
   const seen = new Set(C.msgs.flatMap(m => (m.proposals || []).map(p => `${p.kind}:${p.id || p.test || ''}`)));
   return list.filter(p => !seen.has(`${p.kind}:${p.id || p.test || ''}`));
+}
+
+// histórico: cada conversa é guardada no PC depois de cada resposta
+const reset = () => { C.msgs = []; C.chatId = null; C.openedAt = null; C.error = ''; };
+async function persist() {
+  const msgs = C.msgs;
+  const id = await window.api.chats.save({ id: C.chatId, messages: msgs.map(m => ({ role: m.role, content: m.content, facts: m.facts, sources: m.sources, proposals: m.proposals, risky: m.risky, direct: m.direct })) });
+  if (id && C.msgs === msgs) C.chatId = id;
+}
+const when = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+function historyView() {
+  return `<div class="cs-hist"><div class="cs-hist-h"><h3>Conversas guardadas neste PC</h3>${C.saved.length ? '<button class="link" data-a="clear-history">Apagar tudo</button>' : ''}</div>
+    ${C.saved.length ? C.saved.map(c => `<div class="cs-hist-row${c.id === C.chatId ? ' on' : ''}"><button class="cs-hist-open" data-open="${esc(c.id)}"><b>${esc(c.title)}</b><small>${when(c.updated)} · ${c.count} pergunta(s)</small></button><button class="btn small ghost" data-del="${esc(c.id)}" title="Apagar esta conversa" aria-label="Apagar a conversa ${esc(c.title)}">Apagar</button></div>`).join('') : '<p class="muted-note">Nenhuma conversa ainda. Elas aparecem aqui depois da primeira resposta.</p>'}</div>`;
+}
+async function openChat(id) {
+  if (C.busy) return toast('Aguarde a resposta atual terminar.');
+  const c = await window.api.chats.get(id); if (!c) return;
+  Object.assign(C, { msgs: c.messages, chatId: c.id, openedAt: c.updated, view: 'chat', error: '' });
+  draw('end');
 }
 
 async function send(text) {
@@ -171,6 +190,7 @@ async function send(text) {
   if (r.direct) Object.assign(reply, { content: r.text, actions: r.actions, proposals: r.proposals, direct: true, done: true });
   else if (r.error || !r.text) { C.msgs = C.msgs.slice(0, -2); C.q = q; C.error = r.error || ''; } else Object.assign(reply, { content: r.text + (r.stopped ? '\n\n(interrompido)' : ''), facts: r.facts || reply.facts, actions: r.actions, proposals: fresh(r.proposals, q), sources: r.sources, risky: r.risky, done: true });
   draw(C.msgs.length > 2 ? 'end' : undefined);
+  if (reply.done) persist();
 }
 
 // teste pedido na conversa: só roda com o clique; o resultado é salvo e vira a próxima pergunta
@@ -201,12 +221,16 @@ Pages.consult = {
     r.innerHTML = '<div class="cs-wrap" id="cs-body"><div class="muted-note">Lendo o diagnóstico…</div></div>';
     r.addEventListener('submit', e => { e.preventDefault(); send($('#cs-q', r).value); });
     r.addEventListener('input', e => { if (e.target.id === 'cs-q') C.q = e.target.value; });
-    r.addEventListener('change', e => { if (e.target.id === 'cs-model') { C.key = e.target.value; C.msgs = []; draw(); } });
+    r.addEventListener('change', e => { if (e.target.id === 'cs-model') { C.key = e.target.value; reset(); draw(); } });
     r.addEventListener('click', async e => {
       const link = e.target.closest('a[data-source]'); if (link) { e.preventDefault(); return window.api.cs.openSource(link.dataset.source); }
       const b = e.target.closest('button'); if (!b) return;
-      const { a, fix, install, remove, say, view, cite, explain, act, yes, no } = b.dataset;
-      if (yes || no) { const [i, k] = (yes || no).split(':'), m = C.msgs[i], p = m?.proposals?.[k]; if (!p) return; if (no) { p.state = 'no'; return draw(); } return accept(m, p); }
+      const { a, fix, install, remove, say, view, cite, explain, act, yes, no, open, del } = b.dataset;
+      if (open) return openChat(open);
+      if (del) { if (await confirmModal('Apagar a conversa?', '<p>Ela some do histórico e não dá para recuperar.</p>', 'Apagar')) { C.saved = await window.api.chats.remove(del); if (C.chatId === del) reset(); draw(); } return; }
+      if (a === 'history') { C.view = C.view === 'history' ? 'chat' : 'history'; if (C.view === 'history') C.saved = await window.api.chats.list(); return draw('top'); }
+      if (a === 'clear-history') { if (await confirmModal('Apagar todo o histórico?', `<p>As ${C.saved.length} conversas guardadas neste PC serão apagadas. Não dá para recuperar.</p>`, 'Apagar tudo')) { C.saved = await window.api.chats.clear(); reset(); draw(); } return; }
+      if (yes || no) { const [i, k] = (yes || no).split(':'), m = C.msgs[i], p = m?.proposals?.[k]; if (!p) return; if (no) { p.state = 'no'; draw(); return persist(); } await accept(m, p); return persist(); }
       if (act) { const [i, k] = act.split(':'), x = C.msgs[i]?.actions?.[k]; if (!x) return; return x.type === 'run' ? runTest(x) : go(x.page, x.params); }
       if (say) return send(say);
       if (view) { C.view = view; C.focus = null; return draw('top'); }
@@ -215,13 +239,13 @@ Pages.consult = {
       if (explain) { const i = items().find(x => x.tag === explain); return send(`Explique a pendência ${i.tag} (${i.title}) e o que eu devo fazer.`); }
       if (fix) { const f = items().find(i => i.tag === fix).fix; return f.type === 'nav' ? go(f.page) : f.type === 'tweak' ? go('tweaks', { focus: f.id }) : window.api.openSettings(f.uri); }
       if (install) { C.error = ''; C.pct = 0; C.d.chat.installing = install; draw(); const res = await window.api.cs.install(install); C.error = res.error || ''; return refresh(); }
-      if (remove) { if (await confirmModal('Remover modelo?', '<p>Apaga o arquivo baixado. Para usar de novo será preciso baixar outra vez.</p>', 'Remover')) { await window.api.cs.remove(remove); C.msgs = []; refresh(); } return; }
+      if (remove) { if (await confirmModal('Remover modelo?', '<p>Apaga o arquivo baixado. Para usar de novo será preciso baixar outra vez.</p>', 'Remover')) { await window.api.cs.remove(remove); reset(); refresh(); } return; }
       if (a === 'diag') go('diag', { auto: true });
       else if (a === 'home') go('home');
       else if (a === 'models') { C.models = !C.models; draw('end'); }
       else if (a === 'cancel') window.api.cs.cancel();
       else if (a === 'stop') { if (C.testing) STOPS[C.testing.test]?.(); else window.api.cs.stop(); }
-      else if (a === 'new') { C.msgs = []; C.error = ''; draw('top'); }
+      else if (a === 'new') { if (C.busy) return toast('Aguarde a resposta atual terminar.'); reset(); C.view = 'chat'; draw('top'); }
     });
     if (C.d) draw();
     if (!C.warned && localStorage.getItem('alchemy.aviso-ia') !== 'oculto') {   // uma vez por abertura do app, até o dono pedir para não ver
@@ -233,7 +257,7 @@ Pages.consult = {
       if (!params.ask || C.busy || root !== r) return;
       C.view = 'chat';
       if (!C.d.report) { C.q = params.ask; return draw(); }
-      C.msgs = []; send(params.ask);
+      reset(); send(params.ask);
     });
   },
   destroy() { root = null; },

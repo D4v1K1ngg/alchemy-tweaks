@@ -26,7 +26,7 @@ const get = tag => all().find(a => a.tag === tag) || null;
 
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const STOP = new Set('como para meu minha que uma dos das com sem nao quero posso esta isso qual quais fazer faz sobre meu pc computador windows quando depois muito pode ser estou ficou tem por mais ele ela voce acha jogo jogos recomenda'.split(' '));
-const stems = s => [...new Set(norm(s).split(/[^a-z0-9]+/).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.slice(0, 5)))];
+const stems = s => [...new Set(norm(s).replace(/\bme conta(r)?\b/g, ' ').split(/[^a-z0-9]+/).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.slice(0, 5)))];
 // busca por palavras (sem o componente de busca): frase de PALAVRAS vale mais; exige um sinal claro, para não empurrar artigo à toa
 function keywords(question, list = all()) {
   const q = norm(question), mine = stems(question);

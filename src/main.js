@@ -388,6 +388,13 @@ ipcMain.handle('cs:remove', (_e, key) => consultant().remove(key));
 const knowledge = require('./consultant-knowledge');
 const kb = require('./knowledge-base');
 const pcinfo = require('./pcinfo');
+const chats = require('./chats');
+const chatsFile = () => path.join(app.getPath('userData'), 'chats.json');
+ipcMain.handle('chats:list', () => chats.list(chatsFile()));
+ipcMain.handle('chats:get', (_e, id) => chats.get(chatsFile(), String(id)));
+ipcMain.handle('chats:save', (_e, chat) => { try { return chats.save(chatsFile(), chat || {}); } catch (e) { log('WARN', `IA: conversa não salva (${e.message})`); return null; } });
+ipcMain.handle('chats:remove', (_e, id) => chats.remove(chatsFile(), String(id)));
+ipcMain.handle('chats:clear', () => chats.clear(chatsFile()));
 // perfil do dono (nome opcional, digitado na tela de boas-vindas); fica só neste PC
 const profileFile = () => path.join(app.getPath('userData'), 'profile.json');
 const readProfile = () => { try { return JSON.parse(fs.readFileSync(profileFile(), 'utf8')); } catch { return null; } };

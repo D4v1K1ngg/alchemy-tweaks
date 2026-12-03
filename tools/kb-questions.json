@@ -1,57 +1,378 @@
 [
-["Apareceu uma tela azul no meu PC, o que faço?", "N01|N02"],
-["O código foi MEMORY_MANAGEMENT, o que significa?", "N02|N11"],
-["Meu computador desligou sozinho no meio do jogo", "N03|N20"],
-["Vi um monte de erro WHEA no visualizador de eventos", "N04"],
-["A tela ficou preta e disse que o driver de vídeo parou de responder", "N05"],
-["Como faço uma instalação limpa do driver da NVIDIA?", "N06"],
-["Meu jogo fecha sozinho sem mostrar erro", "N07|N05"],
-["Como faço inicialização limpa para achar o programa em conflito?", "N08"],
-["Acho que tem arquivo do Windows corrompido, como reparo?", "N09"],
-["Como verifico se o disco tem setores defeituosos?", "N10"],
-["Quero testar se minha memória RAM está com defeito", "N11"],
-["O Windows não liga mais, fica em loop de reparo", "N12"],
-["Fiquei preso no modo de segurança", "N13"],
-["90 graus no processador é normal?", "N14"],
-["Meu PC está cheio de poeira, como limpo?", "N15"],
-["A placa de vídeo esquenta muito e o FPS cai depois de um tempo", "N16"],
-["Uma ventoinha parou de girar", "N17"],
-["Meu notebook esquenta e a bateria dura pouco", "N18"],
-["O PC acorda sozinho de madrugada", "N19"],
-["Como sei se minha fonte é fraca?", "N20"],
-["Vale usar o plano de alto desempenho?", "N21"],
-["É seguro atualizar a BIOS?", "N22"],
-["Minha memória está rodando em 4800, devo ligar o EXPO?", "N23"],
-["Só tenho um pente de memória, faz diferença ter dual channel?", "N24"],
-["Meus jogos têm travadinhas mesmo com FPS alto", "N25"],
-["Meu gargalo é no processador ou na placa de vídeo?", "N26"],
-["O que são as otimizações para jogos em janela?", "N27"],
-["Devo ligar o agendamento de GPU acelerado por hardware?", "N28"],
-["Meu monitor é 165Hz mas parece estar em 60Hz", "N29"],
-["A gravação em segundo plano do Xbox tira FPS?", "N30"],
-["Como reduzo o input lag?", "N31"],
-["Depois de atualizar o driver o desempenho piorou", "N32|N06"],
-["Vale a pena fazer overclock?", "N33"],
-["Meu disco C está quase cheio, o que posso apagar?", "N34"],
-["Como sei se meu SSD está falhando?", "N35"],
-["Preciso desfragmentar o SSD?", "N36"],
-["Meu SSD NVMe está muito quente", "N37"],
-["Posso desativar o arquivo de paginação tendo 32 GB?", "N38"],
-["A memória fica em 90% de uso, é normal?", "N39"],
-["O processador fica em 100% sem nenhum jogo aberto", "N40"],
-["O disco fica em 100% no gerenciador de tarefas", "N41"],
-["Meu PC demora muito para ligar", "N42"],
-["O Windows Update dá erro e não atualiza", "N44"],
-["Estou sem internet, como redefino a rede?", "N47"],
-["O Wi-Fi fica caindo toda hora", "N48"],
-["Meu ping está alto nos jogos online", "N49"],
-["Trocar o DNS melhora o ping?", "N50"],
-["Fiquei sem som no fone de ouvido", "N51"],
-["O áudio está chiando e estalando", "N52"],
-["Meu controle bluetooth desconecta sozinho", "N53"],
-["O Windows não reconhece o dispositivo USB", "N54|N56"],
-["Acho que peguei um vírus", "N57"],
-["Posso desligar o antivírus e o UAC para ganhar FPS?", "N58"],
-["Pediram a chave do BitLocker depois que mexi na BIOS", "N59"],
-["O anti-cheat pede inicialização segura, como ativo?", "N60"]
+[
+"Apareceu uma tela azul no meu PC, o que faço?",
+"N01|N02"
+],
+[
+"O código foi MEMORY_MANAGEMENT, o que significa?",
+"N02|N11"
+],
+[
+"Meu computador desligou sozinho no meio do jogo",
+"N03|N20"
+],
+[
+"Vi um monte de erro WHEA no visualizador de eventos",
+"N04"
+],
+[
+"A tela ficou preta e disse que o driver de vídeo parou de responder",
+"N05"
+],
+[
+"Como faço uma instalação limpa do driver da NVIDIA?",
+"N06"
+],
+[
+"Meu jogo fecha sozinho sem mostrar erro",
+"N07|N05"
+],
+[
+"Como faço inicialização limpa para achar o programa em conflito?",
+"N08"
+],
+[
+"Acho que tem arquivo do Windows corrompido, como reparo?",
+"N09"
+],
+[
+"Como verifico se o disco tem setores defeituosos?",
+"N10"
+],
+[
+"Quero testar se minha memória RAM está com defeito",
+"N11"
+],
+[
+"O Windows não liga mais, fica em loop de reparo",
+"N12"
+],
+[
+"Fiquei preso no modo de segurança",
+"N13"
+],
+[
+"90 graus no processador é normal?",
+"N14"
+],
+[
+"Meu PC está cheio de poeira, como limpo?",
+"N15"
+],
+[
+"A placa de vídeo esquenta muito e o FPS cai depois de um tempo",
+"N16"
+],
+[
+"Uma ventoinha parou de girar",
+"N17"
+],
+[
+"Meu notebook esquenta e a bateria dura pouco",
+"N18"
+],
+[
+"O PC acorda sozinho de madrugada",
+"N19"
+],
+[
+"Como sei se minha fonte é fraca?",
+"N20"
+],
+[
+"Vale usar o plano de alto desempenho?",
+"N21"
+],
+[
+"É seguro atualizar a BIOS?",
+"N22"
+],
+[
+"Minha memória está rodando em 4800, devo ligar o EXPO?",
+"N23"
+],
+[
+"Só tenho um pente de memória, faz diferença ter dual channel?",
+"N24"
+],
+[
+"Meus jogos têm travadinhas mesmo com FPS alto",
+"N25"
+],
+[
+"Meu gargalo é no processador ou na placa de vídeo?",
+"N26"
+],
+[
+"O que são as otimizações para jogos em janela?",
+"N27"
+],
+[
+"Devo ligar o agendamento de GPU acelerado por hardware?",
+"N28"
+],
+[
+"Meu monitor é 165Hz mas parece estar em 60Hz",
+"N29"
+],
+[
+"A gravação em segundo plano do Xbox tira FPS?",
+"N30"
+],
+[
+"Como reduzo o input lag?",
+"N31"
+],
+[
+"Depois de atualizar o driver o desempenho piorou",
+"N32|N06"
+],
+[
+"Vale a pena fazer overclock?",
+"N33"
+],
+[
+"Meu disco C está quase cheio, o que posso apagar?",
+"N34"
+],
+[
+"Como sei se meu SSD está falhando?",
+"N35"
+],
+[
+"Preciso desfragmentar o SSD?",
+"N36"
+],
+[
+"Meu SSD NVMe está muito quente",
+"N37"
+],
+[
+"Posso desativar o arquivo de paginação tendo 32 GB?",
+"N38"
+],
+[
+"A memória fica em 90% de uso, é normal?",
+"N39"
+],
+[
+"O processador fica em 100% sem nenhum jogo aberto",
+"N40"
+],
+[
+"O disco fica em 100% no gerenciador de tarefas",
+"N41"
+],
+[
+"Meu PC demora muito para ligar",
+"N42"
+],
+[
+"O Windows Update dá erro e não atualiza",
+"N44"
+],
+[
+"Estou sem internet, como redefino a rede?",
+"N47"
+],
+[
+"O Wi-Fi fica caindo toda hora",
+"N48"
+],
+[
+"Meu ping está alto nos jogos online",
+"N49"
+],
+[
+"Trocar o DNS melhora o ping?",
+"N50"
+],
+[
+"Fiquei sem som no fone de ouvido",
+"N51"
+],
+[
+"O áudio está chiando e estalando",
+"N52"
+],
+[
+"Meu controle bluetooth desconecta sozinho",
+"N53"
+],
+[
+"O Windows não reconhece o dispositivo USB",
+"N54|N56"
+],
+[
+"Acho que peguei um vírus",
+"N57"
+],
+[
+"Posso desligar o antivírus e o UAC para ganhar FPS?",
+"N58"
+],
+[
+"Pediram a chave do BitLocker depois que mexi na BIOS",
+"N59"
+],
+[
+"O anti-cheat pede inicialização segura, como ativo?",
+"N60"
+],
+[
+"Como volto o Windows para um ponto de restauração anterior?",
+"N62"
+],
+[
+"Quero redefinir o PC mantendo meus arquivos",
+"N63"
+],
+[
+"Como faço backup das minhas fotos?",
+"N64"
+],
+[
+"Troquei a placa-mãe e o Windows pede ativação",
+"N65"
+],
+[
+"O relógio do PC fica com a hora errada",
+"N66"
+],
+[
+"Qual a diferença entre suspender e hibernar?",
+"N67"
+],
+[
+"Acho que invadiram minha conta, como protejo?",
+"N68"
+],
+[
+"O Windows diz que um driver não pode ser carregado por causa da integridade da memória",
+"N69"
+],
+[
+"Como vejo os erros no visualizador de eventos?",
+"N70|N03"
+],
+[
+"Apareceu que falta a msvcp140.dll",
+"N72"
+],
+[
+"Minha impressora não imprime",
+"N73"
+],
+[
+"Um documento ficou preso na fila de impressão",
+"N74"
+],
+[
+"Liguei o HDR e as cores ficaram lavadas",
+"N75"
+],
+[
+"Meu monitor fica piscando",
+"N76"
+],
+[
+"Uso dois monitores, como configuro?",
+"N77"
+],
+[
+"Ninguém me ouve no microfone",
+"N78"
+],
+[
+"Minha webcam não funciona",
+"N79"
+],
+[
+"O teclado sem fio está falhando",
+"N80"
+],
+[
+"O PC não reconhece o controle de Xbox",
+"N81"
+],
+[
+"Como verificar a integridade dos arquivos do jogo?",
+"N82"
+],
+[
+"Devo usar DLSS ou FSR?",
+"N83"
+],
+[
+"A geração de quadros aumenta o atraso?",
+"N84"
+],
+[
+"O que é Resizable BAR?",
+"N85"
+],
+[
+"O jogo está compilando shaders e engasga",
+"N86"
+],
+[
+"Erro de anti-cheat e o jogo não abre",
+"N87"
+],
+[
+"Perco muito FPS ao gravar com o OBS",
+"N88"
+],
+[
+"O carregamento do jogo é lento porque está no HD",
+"N89"
+],
+[
+"O que reduzir nos gráficos para ganhar FPS?",
+"N90|N25"
+],
+[
+"Quero comprar mais RAM, o que preciso ver?",
+"N91"
+],
+[
+"Como instalo um SSD novo e clono o disco?",
+"N92"
+],
+[
+"Vou trocar a placa de vídeo, o que faço?",
+"N93|N06"
+],
+[
+"O PC liga mas não dá vídeo",
+"N94"
+],
+[
+"Onde coloco as ventoinhas no gabinete?",
+"N95"
+],
+[
+"O que devo ativar na BIOS?",
+"N96"
+],
+[
+"Os núcleos ficam estacionados, é problema?",
+"N97"
+],
+[
+"Minha internet no cabo só chega a 100 mega",
+"N98"
+],
+[
+"O jogo diz que meu NAT é restrito",
+"N99"
+],
+[
+"O Chrome está muito pesado",
+"N100"
+],
+[
+"Apareceu um aviso falso de vírus no navegador",
+"N101|N57"
+]
 ]

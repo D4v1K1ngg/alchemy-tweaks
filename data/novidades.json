@@ -1,5 +1,15 @@
 [
   {
+    "versao": "5.18.0",
+    "data": "2026-12-03",
+    "titulo": "Histórico das conversas e mais conhecimento para a IA",
+    "itens": [
+      "**Histórico:** as conversas com a IA ficam guardadas no PC; dá para reabrir, continuar, apagar uma ou apagar tudo.",
+      "**Base técnica com 101 artigos:** restauração e backup, contas e golpes, impressora, HDR e monitores, microfone, webcam, controles, jogos, upgrade de peças, BIOS, rede e navegador. 41 têm fonte oficial; os outros são orientação geral.",
+      "Conversa sem assunto técnico deixou de puxar artigo por engano."
+    ]
+  },
+  {
     "versao": "5.17.1",
     "data": "2026-12-02",
     "titulo": "Memória virtual corrigida e uma IA que corrige você",

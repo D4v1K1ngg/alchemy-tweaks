@@ -73,6 +73,20 @@ const FEATURES = [
   ['spark', 'IA no seu PC', 'conversa sobre as medições, roda sem internet e só age quando você clica em Sim'],
   ['bench', 'Desempenho e jogos', 'captura FPS, compara antes e depois e diz se um ajuste valeu a pena'],
 ];
+// relatório para o suporte: a pessoa lê e edita antes; o app copia e abre o Discord, quem cola e envia é ela
+async function reportProblem() {
+  const asked = confirmModal('Reportar um problema', `<label class="rp-label">O que aconteceu?<textarea id="rp-what" class="inp rp-box" rows="3" maxlength="400" placeholder="O que você fez, o que esperava e o que apareceu"></textarea></label>
+    <label class="rp-label">Dados que vão junto <small>(pode apagar o que quiser)</small><textarea id="rp-data" class="inp rp-box rp-data" rows="10" maxlength="1550" readonly>Lendo o seu PC e o log…</textarea></label>
+    <p class="s">Nomes, caminhos de pasta, e-mail e IP são retirados. O app não envia nada: ao confirmar, o texto é copiado e o Discord abre; cole com Ctrl+V no fórum <b>suporte</b>.</p>`, 'Copiar e abrir o Discord');
+  const box = $('#rp-data'), what = $('#rp-what'), ok = $('#mOk');
+  ok.disabled = true; what.focus();
+  window.api.report.draft().catch(() => 'Não consegui ler os dados do PC.').then(t => { if (!box.isConnected) return; box.value = t; box.readOnly = false; ok.disabled = false; });
+  const send = await asked; ok.disabled = false;
+  if (!send) return;
+  await window.api.report.send(`O que aconteceu: ${what.value.trim() || '(escreva aqui)'}\n\n${box.value}`);
+  toast('Relatório copiado. Cole com Ctrl+V no fórum suporte.');
+}
+
 // boas-vindas: na primeira abertura, e de novo ao clicar no nome
 async function welcome() {
   await confirmModal(S.name ? `Olá, ${S.name}!` : 'Bem-vindo ao Alchemy Tweaks', `<p>Um app para entender e otimizar o seu PC com medições, não com promessas.</p>
@@ -118,6 +132,8 @@ async function welcome() {
   $('#btnLogs').onclick = () => ($('#logPanel').hidden = !$('#logPanel').hidden);
   $('#btnCloseLogs').onclick = () => ($('#logPanel').hidden = true);
   $('#btnOpenLogs').onclick = () => window.api.openLogs();
+  $('#btnReport').onclick = reportProblem;
+  $('#btnCommunity').onclick = () => window.api.community();
   addEventListener('keydown', e => {
     if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if (current !== 'tweaks') go('tweaks'); Pages.tweaks.focusSearch(); }
   });

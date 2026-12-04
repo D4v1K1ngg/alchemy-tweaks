@@ -1,5 +1,16 @@
 [
   {
+    "versao": "5.22.0",
+    "data": "2026-12-04",
+    "titulo": "Comunidade e relatório de problema",
+    "itens": [
+      "**Comunidade** (no rodapé do menu): abre o nosso Discord, com o fórum de suporte.",
+      "**Reportar problema:** monta um relatório do PC sem nomes nem caminhos de pastas. Você lê, edita e só então copia para o fórum.",
+      "**Soluções da comunidade:** quando a pergunta é sobre um problema, o Consultor oferece procurar o que outras pessoas resolveram. Só procura se você clicar em Sim, e a sua pergunta não é enviada.",
+      "Esses textos são de outros usuários, aparecem marcados como **não verificados** e não têm botão para mudar o PC."
+    ]
+  },
+  {
     "versao": "5.21.0",
     "data": "2026-12-04",
     "titulo": "Arquivos duplicados e duas falhas corrigidas",

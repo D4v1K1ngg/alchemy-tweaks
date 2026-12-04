@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard } = require('electron');
 const { execFileSync, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -148,6 +148,27 @@ ipcMain.handle('relaunch-admin', () => {
 });
 
 ipcMain.handle('open-logs', () => shell.openPath(logDir()));
+
+// comunidade no Discord e relatório de problema: o app não envia nada, só copia o texto que a pessoa revisou
+const report = require('./report');
+const COMMUNITY = 'https://discord.gg/qWQKsDx7VR';
+const personNames = () => [require('os').userInfo().username, require('os').hostname(), readProfile()?.name];
+ipcMain.handle('community:open', () => shell.openExternal(COMMUNITY).then(() => true));
+ipcMain.handle('report:draft', async () => {
+  const dir = logDir();
+  let logs = [];
+  try { logs = fs.readdirSync(dir).filter(f => f.endsWith('.log')).sort().slice(-3).map(f => fs.readFileSync(path.join(dir, f), 'utf8').split('\n')); } catch {}
+  const { release } = require('os');
+  const hardware = pcinfo.text(await pcinfo.read()) || `Windows ${release()}.`;
+  return report.build({ version: app.getVersion(), hardware, logs, names: personNames() });
+});
+ipcMain.handle('report:send', async (_e, text) => {
+  const clean = report.sanitize(text, personNames()).slice(0, 2000);
+  if (FAKE_RUN) return clean;
+  clipboard.writeText(clean);
+  await shell.openExternal(COMMUNITY);
+  return clean;
+});
 
 // só nos testes de tela (ALCHEMY_FAKE_RUN=1): nada é aplicado nem medido de verdade
 const FAKE_RUN = process.env.ALCHEMY_FAKE_RUN === '1';
@@ -431,9 +452,21 @@ ipcMain.handle('cs:ask', async (_e, a) => {
   const sheet = pcinfo.text(await pcinfo.read());
   const all = [...(sheet ? [{ tag: 'S1', title: 'Ficha do PC', text: sheet }] : []), ...extra, ...articles.map(({ tag, title, text }) => ({ tag, title, text }))];
   const res = await consultant().ask(a.key, r, a.messages, { extra: all, facts, owner: readProfile()?.name });
-  return res.error ? res : { ...res, facts, actions: guide.actions(last), proposals: offer(res.text || '', guide.actions(last)), sources: [...(sheet ? [{ tag: 'S1', title: 'Ficha do PC', go: ['hardware'] }] : []), ...extra.map(({ tag, title, go }) => ({ tag, title, go })), ...articles.map(({ tag, title, source }) => ({ tag, title, kb: true, source }))] };
+  // pergunta sobre um problema: no fim, a oferta de procurar na comunidade (o require fica logo abaixo)
+  const ask = community.isProblem(last) ? [{ kind: 'community', ask: last }] : [];
+  return res.error ? res : { ...res, facts, actions: guide.actions(last), proposals: [...offer(res.text || '', guide.actions(last)) || [], ...ask], sources: [...(sheet ? [{ tag: 'S1', title: 'Ficha do PC', go: ['hardware'] }] : []), ...extra.map(({ tag, title, go }) => ({ tag, title, go })), ...articles.map(({ tag, title, source }) => ({ tag, title, kb: true, source }))] };
 });
 ipcMain.handle('cs:stop', () => consultant().stop());
+// soluções da comunidade: só no clique em Sim; baixa o arquivo publicado e procura aqui no PC
+const community = require('./community');
+ipcMain.handle('community:search', async (_e, q) => {
+  // ALCHEMY_COMMUNITY_FILE: arquivo de exemplo nos testes de tela
+  const fake = process.env.ALCHEMY_COMMUNITY_FILE;
+  const data = await community.load({ cacheFile: path.join(app.getPath('userData'), 'comunidade.json'), ...(fake ? { fetcher: async () => ({ ok: true, status: 200, text: async () => fs.readFileSync(fake, 'utf8') }), cacheFile: path.join(app.getPath('temp'), 'alchemy-comunidade-teste.json') } : {}) });
+  if (data.error) return data;
+  const rank = assistant().status().installed ? async (question, docs, n, min) => (await assistant().related(question, docs, n, min)).tags : null;
+  return { items: await community.search(String(q || '').slice(0, 500), data.entries, rank), old: !!data.old };
+});
 ipcMain.handle('cs:related', (_e, q) => { const r = lastReport(); return r ? assistant().related(q, consultCore.tagged(r)) : { error: 'Faça o diagnóstico primeiro.' }; });
 let recorder = null, recBusy = false;
 

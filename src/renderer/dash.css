@@ -270,3 +270,6 @@
 .tw-views { justify-content: space-between; gap: 12px; } .tw-views .select { max-width: 260px; }
 .tw-bar.tw-views { display: flex; justify-content: space-between; } .tw-bar[hidden] { display: none; }
 .sp-group { margin-top: 12px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 12px; } .sp-group-h { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.rail .rail-foot { flex-wrap: wrap; } .rail-out.rail-wide { flex-basis: 100%; }
+.rp-label { display: block; margin-bottom: 10px; } .inp.rp-box { display: block; width: 100%; height: auto; margin-top: 5px; padding: 9px 12px; border-radius: 14px; resize: vertical; font: inherit; } .inp.rp-data { font: 11.5px/1.45 Consolas, monospace; }
+.cs-community { margin-top: 10px; padding: 12px 14px; border: 1px dashed var(--r-exp); border-radius: 12px; font-size: 13px; line-height: 1.5; } .cs-community article { margin-top: 10px; } .cs-community article + article { padding-top: 10px; border-top: 1px solid var(--line); } .cs-community b { display: block; } .cs-community small { color: var(--muted); } .cs-community p { margin: 5px 0 0; white-space: pre-line; overflow-wrap: anywhere; }

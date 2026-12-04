@@ -1,0 +1,35 @@
+name: comunidade
+
+# Publica as soluções "Resolvido" do Discord como anexo da Release "comunidade" (substituído a cada vez, sem histórico).
+# Precisa do segredo DISCORD_BOT_TOKEN (Settings > Secrets and variables > Actions). Sem ele, não faz nada.
+# A Release é "prerelease": o atualizador do app (releases/latest) a ignora.
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: comunidade
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+    steps:
+      - if: env.DISCORD_BOT_TOKEN != ''
+        uses: actions/checkout@v5
+      - if: env.DISCORD_BOT_TOKEN != ''
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - if: env.DISCORD_BOT_TOKEN != ''
+        run: node tools/community-export.js comunidade.json
+      - if: env.DISCORD_BOT_TOKEN != ''
+        run: |
+          gh release view comunidade > /dev/null 2>&1 || gh release create comunidade --prerelease --latest=false --title "Soluções da comunidade" --notes "Arquivo atualizado automaticamente. Não é uma versão do app."
+          gh release upload comunidade comunidade.json --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

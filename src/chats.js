@@ -12,7 +12,7 @@ function message(m) {
   if (m.role === 'user') return out;
   if (Array.isArray(m.facts)) out.facts = m.facts.slice(0, 12).map(f => ({ tag: str(f.tag, 8), title: str(f.title, 200), text: str(f.text, 600) }));
   if (Array.isArray(m.sources)) out.sources = m.sources.slice(0, 30).map(s => ({ tag: str(s.tag, 8), title: str(s.title, 200), go: s.go, kb: !!s.kb || undefined, source: s.source ? str(s.source, 400) : undefined }));
-  const asked = (m.proposals || []).filter(p => p.state === 'done' || p.state === 'no');
+  const asked = (m.proposals || []).filter(p => (p.state === 'done' || p.state === 'no') && p.kind !== 'community');   // comunidade: oferecida de novo, com a lista atual
   if (asked.length) out.proposals = asked.map(p => ({ kind: p.kind, id: p.id, test: p.test, label: p.label, info: p.info, state: p.state }));
   if (m.risky) out.risky = true;
   if (m.direct) out.direct = true;

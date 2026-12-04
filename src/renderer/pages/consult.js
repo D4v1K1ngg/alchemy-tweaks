@@ -25,6 +25,7 @@ const actionsBox = (m, i) => { const l = (m.actions || []).map((a, k) => ({ a, k
 // cartões "Deseja que eu…?": nada acontece sem o clique em Sim
 const RISK_NAME = { 'BAIXO RISCO': 'Risco baixo', MODERADO: 'Risco moderado' };
 function askText(p) {
+  if (p.kind === 'community') return ['Quer que eu procure soluções da comunidade?', 'São escritas por outros usuários, sem verificação nossa, e podem não servir para o seu PC. Precisa de internet; a sua pergunta não é enviada.'];
   const t = p.id && S.tweaks.find(x => x.id === p.id);
   if (p.kind === 'apply') return [`Deseja que eu aplique o ajuste #${p.id} ${t.nome}?`, `${RISK_NAME[t.risk] || t.risk} · ${t.riskMsg} Antes, o app cria um ponto de restauração e guarda o valor atual${t.undo === 'previous' ? ' para você desfazer' : ' (a volta é parcial)'}.${/reiniciar/i.test(`${t.desc} ${t.riskMsg}`) ? ' Só vale depois de reiniciar.' : ''}`];
   if (p.kind === 'revert') return [`Deseja que eu reverta o ajuste #${p.id} ${t.nome}?`, 'O app devolve o que guardou antes de aplicar (ou o padrão, se foi aplicado antes da versão 5.15).'];
@@ -32,7 +33,7 @@ function askText(p) {
   if (p.kind === 'diag') return ['Deseja que eu faça um diagnóstico agora?', 'Cerca de 30 segundos, só leitura: nada é alterado.'];
   return [`Deseja que eu rode: ${p.label.toLowerCase()}?`, p.info];
 }
-const DONE = { view: 'Aberto', apply: 'Aplicado', revert: 'Revertido', diag: 'Diagnóstico feito', test: 'Teste feito' };
+const DONE = { community: 'Procurei', view: 'Aberto', apply: 'Aplicado', revert: 'Revertido', diag: 'Diagnóstico feito', test: 'Teste feito' };
 function asksBox(m, i) {
   return (m.proposals || []).map((p, k) => {
     if (p.id && !S.tweaks.some(t => t.id === p.id)) return '';
@@ -44,6 +45,12 @@ function asksBox(m, i) {
 async function accept(m, p) {
   if (C.busy || p.state) return;
   C.error = '';
+  if (p.kind === 'community') {
+    C.busy = true; draw();
+    const r = await window.api.communitySearch(p.ask); C.busy = false;
+    if (r.error) C.error = r.error; else { p.state = 'done'; m.community = r; }
+    return draw();
+  }
   if (p.kind === 'view') { p.state = 'done'; return go('tweaks', { focus: p.id }); }
   if (p.kind === 'test') { p.state = 'done'; return runTest({ test: p.test, label: p.label, ask: p.ask }); }
   if (p.kind === 'diag') {
@@ -74,6 +81,12 @@ const answer = m => mdLite(m.content, new Set([...items().map(i => i.tag), ...(m
 // artigos da base técnica que a IA recebeu para esta resposta, com a fonte
 const baseBox = m => { const l = (m.sources || []).filter(s => s.kb); return l.length ? `<div class="cs-base">Base técnica consultada: ${l.map(s => `<button class="cs-cite" data-cite="${s.tag}" title="${esc(s.source || 'Orientação geral, sem fonte conferida')}">${s.tag}</button> ${esc(s.title)}${s.source ? ` <a data-source="${s.tag}" href="#">${esc(new URL(s.source).hostname.replace(/^www\./, ''))}</a>` : ''}`).join(' · ')}</div>` : ''; };
 const stamp = m => `${m.risky ? '<div class="cs-risk">Atenção: esta resposta fala em mexer em proteção, registro ou voltagem. Não siga sem confirmar em uma fonte confiável.</div>' : ''}${baseBox(m)}`;
+
+// texto original dos usuários, separado da resposta: sem botões, e não volta para a IA como fato
+const communityBox = m => {
+  const c = m.community; if (!c) return '';
+  return `<div class="cs-community"><span class="badge r-exp">Da comunidade · não verificado pelo Alchemy Tweaks</span>${c.items.length ? c.items.map(e => `<article><b>${esc(e.title)}</b><small>${esc(e.date.split('-').reverse().join('/'))}</small><p><strong>Problema:</strong> ${esc(e.problem)}</p><p><strong>O que resolveu para essa pessoa:</strong> ${esc(e.solution)}</p></article>`).join('') : '<p>Não achei nada parecido nas soluções da comunidade.</p>'}${c.old ? '<small>Sem internet: usei a última cópia baixada.</small>' : ''}</div>`;
+};
 
 // medicoes escritas pelo codigo, acima do texto da IA
 const factsBox = m => (m.facts?.length ? `<div class="cs-facts"><b>O que foi medido sobre isso</b>${m.facts.map(f => `<div><button class="cs-cite" data-cite="${f.tag}">${f.tag}</button><span><strong>${esc(f.title)}</strong> ${esc(f.text.length > 200 ? `${f.text.slice(0, 200)}…` : f.text)}</span></div>`).join('')}</div>` : '');
@@ -117,7 +130,7 @@ function chatView() {
   const list = have();
   if (list.length) {
     if (!list.some(m => m.key === C.key)) C.key = (list.find(m => !m.experimental) || list[0]).key;
-    const talk = C.msgs.map((m, i) => m.role === 'user' ? `<div class="cs-msg user">${esc(m.content)}</div>` : `<div class="cs-reply"><div class="cs-avatar">${SPARK}</div><div class="cs-ans">${factsBox(m)}<div class="cs-msg assistant">${m.content ? answer(m) : '<span class="cs-dots" aria-label="Preparando a resposta"><i></i><i></i><i></i></span>'}</div>${m.done ? actionsBox(m, i) : ''}${m.done && !m.direct ? stamp(m) : ''}</div></div>`).join('');
+    const talk = C.msgs.map((m, i) => m.role === 'user' ? `<div class="cs-msg user">${esc(m.content)}</div>` : `<div class="cs-reply"><div class="cs-avatar">${SPARK}</div><div class="cs-ans">${factsBox(m)}<div class="cs-msg assistant">${m.content ? answer(m) : '<span class="cs-dots" aria-label="Preparando a resposta"><i></i><i></i><i></i></span>'}</div>${m.done ? actionsBox(m, i) : ''}${communityBox(m)}${m.done && !m.direct ? stamp(m) : ''}</div></div>`).join('');
     const testing = C.testing ? `<div class="cs-card"><b>${esc(C.testing.label)}…</b><p class="s">Aguarde; ao terminar, a IA comenta o resultado.</p></div>` : '';
     const manage = C.models ? `<div class="cs-card"><b>Modelos instalados</b><div class="btnrow">${list.map(m => `<button class="btn small" data-remove="${m.key}">Remover ${esc(m.name)}</button>`).join('')}</div></div>${installBox()}` : C.d.chat.installing ? installBox() : '';
     return `${C.msgs.length ? `<div class="cs-chat">${talk}</div>` : hero(true)}${testing}${manage}${composer(C.msgs.length ? 'Responda ou pergunte outra coisa…' : 'Pergunte sobre o seu PC…', 'Enviar')}`;
@@ -151,7 +164,7 @@ const ASKING = /\b(aplic|revert|desfaz|fa[cç]a|rod[ea]|test|diagn|mostr|ver o a
 function fresh(list, question) {
   if (!list?.length || ASKING.test(question)) return list;
   const seen = new Set(C.msgs.flatMap(m => (m.proposals || []).map(p => `${p.kind}:${p.id || p.test || ''}`)));
-  return list.filter(p => !seen.has(`${p.kind}:${p.id || p.test || ''}`));
+  return list.filter(p => p.kind === 'community' || !seen.has(`${p.kind}:${p.id || p.test || ''}`));
 }
 
 // histórico: cada conversa é guardada no PC depois de cada resposta

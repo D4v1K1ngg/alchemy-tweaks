@@ -61,7 +61,7 @@ assert(mdLite('**Nota. Muito** boa mesmo.').includes('<b>Nota. Muito</b>'), 'nã
   const shown = K.relevantFacts(['Analise o jogo Meu Jogo: o que vale a pena fazer?'], [], picked);
   assert(shown.length === 1 && /unidade E:, que é um HD/.test(shown[0].text) && /3 GB/.test(shown[0].text), JSON.stringify(shown));
   const guide = require('../src/consultant-guide'), store = require('../src/tests-store'), os = require('os'), fs = require('fs'), path = require('path');
-  const ids = ['home', 'checkup', 'diag', 'consult', 'tweaks', 'games', 'gamemode', 'overlay', 'game', 'lab', 'bench', 'hardware', 'network', 'usb', 'advanced', 'cleanup', 'winhealth', 'apps', 'setup', 'docs', 'update'];
+  const ids = ['home', 'checkup', 'diag', 'consult', 'tweaks', 'games', 'gamemode', 'overlay', 'game', 'lab', 'bench', 'hardware', 'network', 'usb', 'advanced', 'cleanup', 'space', 'winhealth', 'apps', 'setup', 'docs', 'update'];
   assert.deepStrictEqual(guide.SCREENS.map(s => s[0]), ids, 'o guia cobre todas as telas do menu');
   const w = guide.direct('onde fica o overlay?'); assert(w.text.includes('menu Jogos, aba Overlay') && w.actions.some(a => a.page === 'overlay'));
   const t = guide.direct('Faça um teste de internet'); assert(t.actions[0].test === 'net' && t.actions[0].type === 'run' && /clique/.test(t.text));

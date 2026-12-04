@@ -1,7 +1,7 @@
 // Consultor, parte sem efeitos: a análise escrita pelo código, o texto que o modelo recebe (o mesmo formato
 // que foi testado) e o que cada PC atende.
 const engine = require('./engine');
-const SCREEN = { cleanup: 'Limpeza', winhealth: 'Saúde do Windows', network: 'Rede', hardware: 'Hardware' };
+const SCREEN = { cleanup: 'Limpeza', winhealth: 'Saúde do Windows', network: 'Rede', hardware: 'Hardware', space: 'Espaço em disco' };
 const SETTINGS = { 'ms-settings:storagesense': 'Armazenamento', 'ms-settings:display-advanced': 'Tela avançada', 'ms-settings:windowsupdate': 'Windows Update', 'ms-settings:network': 'Rede', 'windowsdefender:': 'Segurança do Windows' };
 const ORDER = { critical: 0, warn: 1, info: 2, ok: 3 };
 

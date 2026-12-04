@@ -20,6 +20,7 @@ const SCREENS = [
   ['usb', 'Rede e USB', 'USB', /\busb\b|\bmsi\b|mouse|teclado|controle/, 'lista mouse, teclado e controladores USB; o modo MSI com prioridade alta só muda com confirmação e tem "Reverter".'],
   ['advanced', 'Rede e USB', 'Avançado', /avancad|prioridade|\bcfg\b|control flow|\bmtu\b|firewall|\bqos\b/, 'por jogo: prioridade de CPU persistente e Control Flow Guard; firewall e QoS por jogo; MTU da rede. Cada alteração pede confirmação e guarda o valor original.'],
   ['cleanup', 'Manutenção', 'Limpeza', /limpeza|limpar|standby|inicializacao do windows|inicia\w* com o windows|pre-?instalad|bloatware/, 'limpar memória standby, ligar ou desligar programas que iniciam com o Windows e remover apps pré-instalados.'],
+  ['space', 'Manutenção', 'Espaço em disco', /espaco (em|no) disco|disco cheio|o que (posso|da para) apagar|liberar espaco|arquivos grandes|ocupando espaco/, 'escolha a unidade e clique em "Analisar": mostra o que é seguro limpar, os arquivos grandes seus (que você marca para a Lixeira), as maiores pastas e o que não deve ser apagado.'],
   ['winhealth', 'Manutenção', 'Saúde do Windows', /saude do windows|corromp|repar|\bsfc\b|\bdism\b|chkdsk|arquivos do windows|imagem do windows/, '"Verificação rápida" ou "completa" (não alteram nada) e, à parte, "Reparar imagem", "Reparar arquivos" ou reparo com uma ISO oficial. Exige administrador.'],
   ['apps', 'Manutenção', 'Apps', /atualizar (os )?(apps|programas|aplicativos)|winget|atualizacao de apps/, '"Buscar atualizações" e "Atualizar selecionados" (usa o winget).'],
   ['setup', 'Manutenção', 'Configurar PC', /formatar|formatacao|configurar (o )?pc|backup|depois de formatar/, '"Antes de formatar": criar o perfil e o checklist de backup. "Depois de formatar": abrir o perfil e aplicar o plano, com links oficiais de drivers.'],
@@ -27,7 +28,7 @@ const SCREENS = [
   ['update', 'Atualizações', '', /atualiza\w* (o |do )?(app|alchemy|programa)\b|versao nova|nova versao|novidades/, 'versão instalada e publicada, "Procurar atualização", "Atualizar agora" (versão instalada pelo Setup), as novidades de cada versão e a opção de procurar ao abrir.'],
 ];
 const where = ([, menu, tab]) => (tab ? `menu ${menu}, aba ${tab}` : `menu ${menu}`);
-const MAP = 'Menu lateral: Início; IA; Diagnóstico (Check-up, Diagnóstico); Tweaks; Jogos (Biblioteca, Modo Jogo, Overlay); Desempenho (Analisador de jogo, Laboratório A/B, Benchmark, Hardware); Rede e USB (Rede, USB, Avançado); Manutenção (Limpeza, Saúde do Windows, Apps, Configurar PC); Atualizações; Ajuda (Documentação).';
+const MAP = 'Menu lateral: Início; IA; Diagnóstico (Check-up, Diagnóstico); Tweaks; Jogos (Biblioteca, Modo Jogo, Overlay); Desempenho (Analisador de jogo, Laboratório A/B, Benchmark, Hardware); Rede e USB (Rede, USB, Avançado); Manutenção (Limpeza, Espaço em disco, Saúde do Windows, Apps, Configurar PC); Atualizações; Ajuda (Documentação).';
 const USAGE = /\bonde\b|como (eu )?(uso|usar|faco|faz|abro|abrir|acho|ativo|ligo)|\babas?\b|\btelas?\b|\bmenu\b|\bopc(ao|oes)\b|alchemy|\bapp\b|programa/;
 const CATEGORIES = ['Desempenho', 'Rede', 'Privacidade', 'Aparência', 'Serviços', 'Limpeza'];
 

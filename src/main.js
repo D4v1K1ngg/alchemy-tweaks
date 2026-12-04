@@ -681,6 +681,60 @@ ipcMain.handle('lab:cancel', () => pmon.stop());
 ipcMain.handle('lab:metrics', () => labm.METRICS);
 ipcMain.handle('lab:analyze', (_e, { mode, before, after }) => labm.analyze(mode, before, after));
 
+// ---- espaço em disco (analisa, limpa o que é seguro e manda para a Lixeira o que o dono marcar) ----
+const space = require('./space');
+let spaceJob = null, spaceLast = null, mySid;
+const drivesNow = () => 'CDEFGHIJKLMNOPQRSTUVWXYZAB'.split('').flatMap(letter => { try { const s = fs.statfsSync(`${letter}:\\`); return s.blocks ? [{ letter, total: s.bsize * s.blocks, free: s.bsize * s.bavail }] : []; } catch { return []; } });
+const sid = () => { if (mySid === undefined) { try { mySid = String(execFileSync(path.join(process.env.SystemRoot || 'C:/Windows', 'System32', 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { windowsHide: true })).match(/S-1-[\d-]+/)?.[0] || null; } catch { mySid = null; } } return mySid; };
+const emptyRecycle = root => new Promise((resolve, reject) => require('child_process').execFile('powershell.exe', ['-NoProfile', '-Command', `Clear-RecycleBin -DriveLetter ${root[0]} -Force -ErrorAction Stop`], { windowsHide: true }, e => (e ? reject(new Error('O Windows não esvaziou a Lixeira.')) : resolve())));
+ipcMain.handle('space:drives', () => drivesNow());
+ipcMain.handle('space:scan', async (_e, letter) => {
+  if (spaceJob) return { error: 'Já há uma análise em andamento.' };
+  if (!drivesNow().some(d => d.letter === letter)) return { error: 'Unidade não encontrada.' };
+  const root = `${letter}:\\`;
+  try {
+    log('INFO', `Espaço: analisando ${letter}:`);
+    spaceJob = space.scan(root, p => win?.webContents.send('space:progress', p));
+    const r = await spaceJob.promise;
+    const safe = await space.measureSafe(root, { sid: sid() });
+    spaceLast = { letter, root: r.root, big: r.big, folders: new Set(r.folders.flatMap(f => [f.rel, ...f.children.map(c => c.rel)])) };
+    return { ...r, letter, safe, advice: space.advice(root, await space.memoryFiles(root)) };
+  } catch (e) { return { error: e.message }; }
+  finally { spaceJob = null; }
+});
+ipcMain.handle('space:cancel', () => spaceJob?.cancel());
+ipcMain.handle('space:clean', async (_e, { letter, ids } = {}) => {
+  if (!spaceLast || spaceLast.letter !== letter) return { error: 'Analise a unidade de novo.' };
+  if (FAKE_RUN) return { freed: 0, failed: 0, safe: [] };
+  const before = drivesNow().find(d => d.letter === letter)?.free || 0; let failed = 0;
+  try {
+    for (const id of [].concat(ids || [])) { const r = await space.cleanSafe(String(id), spaceLast.root, { emptyRecycle }); failed += r.failed || 0; log('OK', `Espaço: limpeza "${id}" em ${letter}:`); }
+  } catch (e) { return { error: e.message }; }
+  return { freed: (drivesNow().find(d => d.letter === letter)?.free || 0) - before, failed, safe: await space.measureSafe(spaceLast.root, { sid: sid() }) };
+});
+// só vai para a Lixeira arquivo que a própria análise listou, conferido de novo na hora (tipo, pasta, tamanho e data)
+ipcMain.handle('space:trash', async (_e, ids) => {
+  if (!spaceLast) return { error: 'Analise a unidade de novo.' };
+  const done = [], failed = [];
+  for (const f of spaceLast.big.filter(f => [].concat(ids || []).includes(f.id))) {
+    const full = path.join(spaceLast.root, f.rel);
+    try {
+      const s = fs.lstatSync(full);
+      if (!f.trash || !space.canTrash(f.rel) || !s.isFile() || s.size !== f.size || Math.abs(s.mtimeMs - f.mtime) > 1000) throw new Error('mudou desde a análise');
+      if (!FAKE_RUN) await shell.trashItem(full);
+      done.push(f.id); log('OK', `Espaço: enviado para a Lixeira: ${full}`);
+    } catch (e) { failed.push(`${f.rel} (${e.message})`); log('WARN', `Espaço: ${full} ficou: ${e.message}`); }
+  }
+  return { done, failed, safe: await space.measureSafe(spaceLast.root, { sid: sid() }) };
+});
+ipcMain.handle('space:reveal', (_e, { file, folder } = {}) => {
+  if (!spaceLast) return false;
+  const f = spaceLast.big.find(x => x.id === file);
+  if (f) { shell.showItemInFolder(path.join(spaceLast.root, f.rel)); return true; }
+  if (folder && spaceLast.folders.has(folder)) { shell.openPath(path.join(spaceLast.root, folder)); return true; }
+  return false;
+});
+
 // ---- check-up completo (varre, mostra o plano, corrige o que foi marcado e desfaz) ----
 const junk = require('./junk');
 let checkupInstance = null;

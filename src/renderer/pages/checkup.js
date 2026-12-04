@@ -167,7 +167,7 @@ function click(e) {
   if (a === 'chat') return go('consult', { ask: 'Explique o meu último check-up: o que eu devo fazer primeiro?' });
   if (mode) { C.mode = mode; return paint(); }
   if (open) { C.open.has(open) ? C.open.delete(open) : C.open.add(open); return paint(); }
-  if (manual != null) { const m = (C.stage === 'plan' ? C.plan : C.result).manual[+manual], f = m.action; return f.type === 'nav' ? go(f.page) : window.api.openSettings(f.uri); }
+  if (manual != null) { const m = (C.stage === 'plan' ? C.plan : C.result).manual[+manual], f = m.action; return f.type === 'nav' ? go(f.page, f.letter ? { letter: f.letter } : undefined) : window.api.openSettings(f.uri); }
   if (a === 'scan') scan(); else if (a === 'fix') fix(); else if (a === 'undo') undo(); else if (a === 'back') { C.error = ''; to('idle'); refresh(); }
   else if (a === 'plan') showPlan(C.st.plan); else if (a === 'result') { C.result = C.st.last; to('result'); }
   else if (a === 'cancel') { window.api.cu.cancel(); C.note = 'Parando depois da etapa atual…'; paint(); }

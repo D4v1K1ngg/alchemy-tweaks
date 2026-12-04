@@ -138,8 +138,8 @@ async function disk() {
   }
   for (const v of arr(d.vols)) {
     const pct = v.size ? v.free / v.size * 100 : 100, e = `${v.letter}: ${gb(v.free)} GB livres de ${gb(v.size)} GB (${pct.toFixed(0)}%).`;
-    if (pct < 5 && v.free < 10 * 2 ** 30) f.push(F('disk.free.' + v.letter, 'disk', 'critical', `Pouco espaço em ${v.letter}:`, e, { impact: 'Windows e jogos ficam lentos e podem falhar ao atualizar.', fix: { type: 'open', uri: 'ms-settings:storagesense' } }));
-    else if (pct < 12) f.push(F('disk.free.' + v.letter, 'disk', 'warn', `Espaço baixo em ${v.letter}:`, e, { fix: { type: 'open', uri: 'ms-settings:storagesense' } }));
+    if (pct < 5 && v.free < 10 * 2 ** 30) f.push(F('disk.free.' + v.letter, 'disk', 'critical', `Pouco espaço em ${v.letter}:`, e, { impact: 'Windows e jogos ficam lentos e podem falhar ao atualizar.', fix: { type: 'nav', page: 'space', letter: v.letter } }));
+    else if (pct < 12) f.push(F('disk.free.' + v.letter, 'disk', 'warn', `Espaço baixo em ${v.letter}:`, e, { fix: { type: 'nav', page: 'space', letter: v.letter } }));
     else f.push(F('disk.free.' + v.letter, 'disk', 'ok', `Espaço em ${v.letter}:`, e));
   }
   const trim = (String(d.trim).match(/=\s*(\d)/) || [])[1];

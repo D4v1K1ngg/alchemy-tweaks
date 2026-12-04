@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
+  space: { drives: () => ipcRenderer.invoke('space:drives'), scan: l => ipcRenderer.invoke('space:scan', l), cancel: () => ipcRenderer.invoke('space:cancel'), clean: a => ipcRenderer.invoke('space:clean', a), trash: ids => ipcRenderer.invoke('space:trash', ids), reveal: a => ipcRenderer.invoke('space:reveal', a), onProgress: cb => ipcRenderer.on('space:progress', (_e, p) => cb(p)) },
   chats: { list: () => ipcRenderer.invoke('chats:list'), get: id => ipcRenderer.invoke('chats:get', id), save: chat => ipcRenderer.invoke('chats:save', chat), remove: id => ipcRenderer.invoke('chats:remove', id), clear: () => ipcRenderer.invoke('chats:clear') },
   profile: { get: () => ipcRenderer.invoke('profile:get'), set: name => ipcRenderer.invoke('profile:set', name) },
   init: () => ipcRenderer.invoke('init'),

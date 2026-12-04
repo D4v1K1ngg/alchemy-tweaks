@@ -1,7 +1,7 @@
 {
   "name": "alchemy-tweaks",
   "productName": "Alchemy Tweaks",
-  "version": "5.18.0",
+  "version": "5.19.0",
   "description": "Otimizador de Windows para PCs gamer (Electron)",
   "main": "src/main.js",
   "scripts": {
@@ -11,7 +11,7 @@
     "screens": "node tools/screens.js",
     "get-sensors": "node tools/get-lhm.js",
     "get-presentmon": "node tools/get-presentmon.js",
-    "test": "node tools/check.js && node tools/test-apps.js && node tools/test-advanced.js && node tools/test-firewall.js && node tools/test-patches.js && node tools/test-recommend.js && node tools/test-housekeeping.js && node tools/test-diagnostics.js && node tools/test-sensors.js && node tools/test-gamemode.js && node tools/test-lhm.js && node tools/test-audit.js && node tools/test-presentmon.js && node tools/test-setup.js && node tools/test-lab.js && node tools/test-games.js && node tools/test-overlay.js && node tools/test-capture.js && node tools/test-assistant.js && node tools/test-consultant.js && node tools/test-checkup.js && node tools/test-updater.js && node tools/test-details.js && node tools/test-lhm-restart.js && node tools/test-undo.js && node tools/test-knowledge.js && node tools/test-actions.js && node tools/test-chats.js",
+    "test": "node tools/check.js && node tools/test-apps.js && node tools/test-advanced.js && node tools/test-firewall.js && node tools/test-patches.js && node tools/test-recommend.js && node tools/test-housekeeping.js && node tools/test-diagnostics.js && node tools/test-sensors.js && node tools/test-gamemode.js && node tools/test-lhm.js && node tools/test-audit.js && node tools/test-presentmon.js && node tools/test-setup.js && node tools/test-lab.js && node tools/test-games.js && node tools/test-overlay.js && node tools/test-capture.js && node tools/test-assistant.js && node tools/test-consultant.js && node tools/test-checkup.js && node tools/test-updater.js && node tools/test-details.js && node tools/test-lhm-restart.js && node tools/test-undo.js && node tools/test-knowledge.js && node tools/test-actions.js && node tools/test-chats.js && node tools/test-space.js",
     "dist": "electron-builder --win --publish never"
   },
   "devDependencies": {

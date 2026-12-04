@@ -237,7 +237,7 @@ Pages.consult = {
       if (cite && !/^[PB]/.test(cite)) { const src = C.msgs.flatMap(m => m.sources || []).find(x => x.tag === cite); if (src?.kb) return src.source ? window.api.cs.openSource(cite) : toast('Orientação geral do app, sem fonte externa conferida.'); if (src) go(src.go[0], src.go[1] ? { focus: src.go[1] } : undefined); return; }
       if (cite) { const it = items().find(i => i.tag === cite); return go('diag', it?.id ? { focus: it.id } : undefined); }   // a pendência fica no Diagnóstico, não numa segunda lista
       if (explain) { const i = items().find(x => x.tag === explain); return send(`Explique a pendência ${i.tag} (${i.title}) e o que eu devo fazer.`); }
-      if (fix) { const f = items().find(i => i.tag === fix).fix; return f.type === 'nav' ? go(f.page) : f.type === 'tweak' ? go('tweaks', { focus: f.id }) : window.api.openSettings(f.uri); }
+      if (fix) { const f = items().find(i => i.tag === fix).fix; return f.type === 'nav' ? go(f.page, f.letter ? { letter: f.letter } : undefined) : f.type === 'tweak' ? go('tweaks', { focus: f.id }) : window.api.openSettings(f.uri); }
       if (install) { C.error = ''; C.pct = 0; C.d.chat.installing = install; draw(); const res = await window.api.cs.install(install); C.error = res.error || ''; return refresh(); }
       if (remove) { if (await confirmModal('Remover modelo?', '<p>Apaga o arquivo baixado. Para usar de novo será preciso baixar outra vez.</p>', 'Remover')) { await window.api.cs.remove(remove); reset(); refresh(); } return; }
       if (a === 'diag') go('diag', { auto: true });

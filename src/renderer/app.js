@@ -3,7 +3,7 @@ let current = null;
 const SECTIONS = [
   ['Início', 'home', ['home']], ['IA', 'spark', ['consult']], ['Diagnóstico', 'diag', ['checkup', 'diag']], ['Tweaks', 'tweaks', ['tweaks']],
   ['Jogos', 'joy', ['games', 'gamemode', 'overlay']], ['Desempenho', 'fps', ['game', 'lab', 'bench', 'hardware']],
-  ['Rede e USB', 'net', ['network', 'usb', 'advanced']], ['Manutenção', 'clean', ['cleanup', 'winhealth', 'apps', 'setup']], ['Atualizações', 'update', ['update']], ['Ajuda', 'docs', ['docs']],
+  ['Rede e USB', 'net', ['network', 'usb', 'advanced']], ['Manutenção', 'clean', ['cleanup', 'space', 'winhealth', 'apps', 'setup']], ['Atualizações', 'update', ['update']], ['Ajuda', 'docs', ['docs']],
 ];
 const lastTab = {};   // cada secao volta na ultima aba aberta
 function drawTabs(name) {

@@ -1,5 +1,17 @@
 [
   {
+    "versao": "5.19.0",
+    "data": "2026-12-04",
+    "titulo": "Veja o que está ocupando os seus discos",
+    "itens": [
+      "**Espaço em disco** (em Manutenção): mostra o que ocupa cada unidade, as maiores pastas e os arquivos grandes. Lê só nomes, tamanhos e datas.",
+      "**Seguro limpar:** temporários, caches de shaders e dos navegadores e downloads do Windows Update. A Lixeira e os relatórios de falha vêm desmarcados.",
+      "**Você decide:** vídeos, compactados, imagens de disco e downloads grandes vão para a Lixeira, só o que você marcar.",
+      "**Protegido:** o app não oferece apagar arquivos do Windows, de programas ou de jogos.",
+      "O aviso de pouco espaço do Diagnóstico ganhou o botão “Ver o que ocupa”."
+    ]
+  },
+  {
     "versao": "5.18.0",
     "data": "2026-12-03",
     "titulo": "Histórico das conversas e mais conhecimento para a IA",

@@ -12,7 +12,7 @@ const tweakFixes = () => (D.res?.findings || []).filter(f => f.fix?.type === 'tw
 function fixButton(f) {
   const x = f.fix; if (!x) return '';
   if (x.type === 'tweak') return `<button class="btn small" data-fix="tweak:${esc(x.id)}">Ver correção (tweak #${esc(x.id)})</button><button class="btn small ghost" data-fix="lab:${esc(x.id)}" title="Mede antes e depois para provar o ganho">Aplicar e medir</button>`;
-  if (x.type === 'nav') return `<button class="btn small" data-fix="nav:${esc(x.page)}">Abrir</button>`;
+  if (x.type === 'nav') return `<button class="btn small" data-fix="nav:${esc(x.page)}${x.letter ? `:${esc(x.letter)}` : ''}">${x.page === 'space' ? 'Ver o que ocupa' : 'Abrir'}</button>`;
   if (x.type === 'open') return `<button class="btn small" data-fix="open:${esc(x.uri)}">Abrir configurações</button>`;
   return '';
 }
@@ -178,7 +178,7 @@ function paint() {
   box.querySelectorAll('[data-fix]').forEach(b => (b.onclick = e => {
     e.preventDefault();   // o botão dentro da linha não abre nem fecha a linha
     const [t, v] = [b.dataset.fix.slice(0, b.dataset.fix.indexOf(':')), b.dataset.fix.slice(b.dataset.fix.indexOf(':') + 1)];
-    if (t === 'lab') go('lab', { pick: [v] }); else if (t === 'tweak') go('tweaks', { focus: v }); else if (t === 'nav') go(v); else window.api.openSettings(v).then(ok => ok || toast('Não foi possível abrir essa tela do Windows.'));
+    if (t === 'lab') go('lab', { pick: [v] }); else if (t === 'tweak') go('tweaks', { focus: v }); else if (t === 'nav') { const [page, letter] = v.split(':'); go(page, letter ? { letter } : undefined); } else window.api.openSettings(v).then(ok => ok || toast('Não foi possível abrir essa tela do Windows.'));
   }));
 }
 

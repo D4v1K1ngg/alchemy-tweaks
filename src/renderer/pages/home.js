@@ -123,7 +123,7 @@ const part = (id, html) => { const e = root && $(`#${id}`, root); if (e) e.inner
 function paint() {
   if (!root?.isConnected) return;
   root.innerHTML = `<div class="ds">
-    <header class="ds-head"><div><h1>Painel do PC</h1><div class="ds-pills soft"><button class="ds-cta" data-go="checkup">Check-up completo</button><button data-go="diag" data-auto="1">Analisar PC</button><button id="ds-opt2">Otimizar agora</button><button data-go="tweaks">Explorar tweaks</button></div></div></header>
+    <header class="ds-head"><div><h1>Painel do PC</h1><div class="ds-pills soft"><button class="ds-cta" data-go="checkup">Corrigir para mim</button><button data-go="diag" data-auto="1">Analisar PC</button><button id="ds-opt2">Otimizar agora</button><button data-go="tweaks">Explorar tweaks</button></div></div></header>
     ${bento()}
     <section class="ds-row-use"><div class="ds-soft ds-usage" id="ds-usage">${usageCard()}</div><div class="ds-soft ds-profile" id="ds-profile">${profileCard()}</div></section>
     <section class="ds-panel"><div class="ds-top3"><div class="ds-soft ds-records">${recordsCard()}</div><div class="ds-side"><div class="ds-score">${scoreCard()}</div><div class="ds-soft ds-pend">${pendingCard()}</div></div></div>

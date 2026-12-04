@@ -25,7 +25,7 @@ function capturePanel() {
   const c = G.rec.settings, presets = [15, 30, 60, 120, 300], custom = c.duration && !presets.includes(c.duration);
   return `<div class="panel"><div id="cp-live">${statusHtml()}</div>
     ${!G.rec.hotkeyOk ? `<div class="notice err" style="margin-top:10px">O atalho ${esc(key(c.hotkey))} já está em uso por outro programa. Escolha outro.</div>` : ''}${!S.admin ? '<div class="notice" style="margin-top:10px">Abra como administrador: o Windows exige para medir quadros.</div>' : ''}
-    <div class="cp-form">
+    <details class="cp-opts" ${G.opts ? 'open' : ''}><summary>Opções da captura</summary><div class="cp-form">
       <label>Jogo / programa${select('cp-proc', [['', 'Automático (o jogo em primeiro plano)'], ...G.procs.map(p => [p.name, `${p.name}${p.title ? ` — ${p.title.slice(0, 36)}` : ''}`])], G.proc)}</label>
       <label>Duração${select('cp-dur', [...presets.map(s => [s, s < 120 ? `${s} s` : `${s / 60} min`]), ['custom', 'Personalizada…'], [0, 'Até eu apertar o atalho']], custom ? 'custom' : c.duration)}</label>
       ${custom || G.custom ? `<label>Segundos (5 a ${G.rec.max})<input id="cp-secs" class="inp" type="number" min="5" max="${G.rec.max}" value="${c.duration || 90}"></label>` : ''}
@@ -34,10 +34,12 @@ function capturePanel() {
       <label>Atalho${select('cp-key', G.rec.hotkeys.map(h => [h, key(h)]), c.hotkey)}</label>
       <label class="cp-wide">Observação para as próximas capturas<input id="cp-note" class="inp" maxlength="120" placeholder="ex: mapa Erangel, depois do perfil E-sport" value="${esc(G.note)}"></label></div>
     <div class="cp-flags"><div class="st-row" data-flag="sound"><span class="switch${c.sound ? ' on' : ''}"></span><span><b>Aviso sonoro</b><em> — no início e no fim</em></span></div>
-      <div class="st-row" data-flag="keepInTray"><span class="switch${c.keepInTray ? ' on' : ''}"></span><span><b>Manter na bandeja ao fechar</b><em> — para o atalho continuar valendo com a janela fechada</em></span></div></div></div>`;
+      <div class="st-row" data-flag="keepInTray"><span class="switch${c.keepInTray ? ' on' : ''}"></span><span><b>Manter na bandeja ao fechar</b><em> — para o atalho continuar valendo com a janela fechada</em></span></div></div></details></div>`;
 }
 
 // ---------- detalhes ----------
+const MAIN = new Set(['FPS médio', '1% low', '0,1% low', 'Travadinhas']);
+const tile = ([k, v, u]) => `<div><small>${k}</small><b>${n(v, u)}</b></div>`;
 function detail(r) {
   const tiles = [['FPS médio', r.fpsAvg], ['1% low', r.fps1Low], ['0,2% low', r.fps02Low], ['0,1% low', r.fps01Low], ['FPS mínimo', r.fpsMin], ['FPS máximo', r.fpsMax],
     ['Frametime P95', r.ftP95, ' ms'], ['Frametime P99', r.ftP99, ' ms'], ['P99,9', r.ftP999, ' ms'], ['Desvio padrão', r.ftStd, ' ms'], ['Entre quadros', r.ftVar, ' ms'], ['Travadinhas', r.eventCount ?? r.stutters]];
@@ -46,7 +48,8 @@ function detail(r) {
   return `<div class="panel" style="margin-top:14px"><div class="panel-h"><div><h3>${esc(r.name || r.process)}</h3><div class="s">${esc(r.process)} · ${fmtDate(r.at)} · ${n(r.frames)} quadros em ${n(r.seconds, ' s')}${r.mode ? ` · ${esc(r.mode)}` : ''}</div></div>
       <div class="btnrow">${aiButton(`Analise a captura "${r.name || r.process}" de ${fmtWhen(r.at)}.`)}<button class="btn small" data-exp="csv" ${full ? '' : 'disabled'}>CSV</button><button class="btn small" data-exp="png" ${full ? '' : 'disabled'}>Imagem</button><button class="btn small" data-exp="html">Relatório</button></div></div>
     <div class="cp-names"><input id="cp-name" class="inp" maxlength="80" value="${esc(r.name || '')}" placeholder="Nome da captura"><input id="cp-onote" class="inp" maxlength="120" value="${esc(r.note || '')}" placeholder="Observação"></div>
-    <div class="cp-tiles">${tiles.map(([k, v, u]) => `<div><small>${k}</small><b>${n(v, u)}</b></div>`).join('')}</div>
+    <div class="cp-tiles">${tiles.filter(([k]) => MAIN.has(k)).map(tile).join('')}</div>
+    <details class="cp-opts" ${G.more ? 'open' : ''} data-more><summary>Mais números</summary><div class="cp-tiles">${tiles.filter(([k]) => !MAIN.has(k)).map(tile).join('')}</div></details>
     <div class="pm-verdict"><span class="badge ${BOUND[r.bound]?.[0] || ''}">${BOUND[r.bound]?.[1] || '—'}</span><b>${esc(r.title || '')}</b>${(r.advice || []).map(a => `<p>${esc(a)}</p>`).join('')}
       <p class="s">${r.cpuBusy != null ? `CPU ocupada ${n(r.cpuBusy, ' ms')} · GPU ocupada ${n(r.gpuBusy, ' ms')} por quadro. ` : ''}${r.displayLatency != null ? `Latência até a tela ${n(r.displayLatency, ' ms')}. ` : ''}${r.sensorSummary?.limited ? `A GPU esteve limitada em ${r.sensorSummary.limited.pct}% do tempo (${esc(r.sensorSummary.limited.main)}).` : ''}</p></div>
     <div class="chips" style="margin:14px 0 10px">${tabs.map(([k, l]) => `<button class="fchip ${G.tab === k ? 'active' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
@@ -119,6 +122,7 @@ function bindCapture() {
   bindLive();
   const set = async patch => { G.rec = await window.api.rec.set(patch); repaint(); };
   const change = (id, f) => { const e = $(id, root); if (e) e.onchange = () => f(e.value); };
+  root.querySelectorAll('.cp-opts').forEach(d => (d.ontoggle = () => (d.hasAttribute('data-more') ? (G.more = d.open) : (G.opts = d.open))));
   change('#cp-proc', v => (G.proc = v)); change('#cp-delay', v => set({ delay: +v })); change('#cp-rounds', v => set({ rounds: +v })); change('#cp-key', v => set({ hotkey: v })); change('#cp-secs', v => { G.custom = false; set({ duration: +v }); });
   change('#cp-dur', v => { if (v === 'custom') { G.custom = true; repaint(); } else { G.custom = false; set({ duration: +v }); } });
   const note = $('#cp-note', root); if (note) note.oninput = () => (G.note = note.value);

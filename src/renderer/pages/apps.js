@@ -58,10 +58,10 @@ window.api.onAppsEvent(ev => {
 });
 
 Pages.apps = {
-  title: 'Apps', icon: 'apps',
+  title: 'Programas', icon: 'apps',
   render(r) {
     root = r;
-    r.innerHTML = `<div class="nw"><div class="page-head"><h1>Atualização de apps</h1><span class="sub-note">via winget</span>
+    r.innerHTML = `<div class="nw"><div class="page-head"><h1>Programas</h1><span class="sub-note">Atualizar, o que abre junto com o Windows e o que veio instalado</span>
         <div class="search"><input id="ap-search" type="search" placeholder="Filtrar apps…" autocomplete="off"></div>
         <button class="btn small" id="ap-all">Selecionar todos</button><button class="btn small" id="ap-scan">Buscar atualizações</button></div>
       <div class="panel" style="padding:10px"><div id="ap-list" class="app-list"></div></div>
@@ -73,7 +73,8 @@ Pages.apps = {
     $('#ap-go', r).onclick = update; $('#ap-cancel', r).onclick = () => window.api.appsCancel();
     paintList(); updateBar();
     if (!A.data && !A.busy) scan();
+    foldPage(r, 'cleanup', 'Inicialização e apps pré-instalados', 'o que abre junto com o Windows e o que dá para remover', 'only-programs');
   },
-  destroy() { root = null; },
+  destroy() { root = null; Pages.cleanup.destroy?.(); },
 };
 })();

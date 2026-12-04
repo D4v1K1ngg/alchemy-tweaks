@@ -164,7 +164,7 @@ const NEW_TWEAKS = [
     risk: 'BAIXO RISCO', riskMsg: 'Só muda a interface: dicas e destaques passam a aparecer imediatamente, o que pode parecer agitado.', benefit: 'Ajuste visual da interface. Não afeta jogos nem entrada de mouse dentro deles.', evidence: 'none' },
   { id: '151', cat: 'Otimizacao', nome: 'Desativar MPO (DisableMultiplaneOverlay)', desc: 'Variante por driver gráfico para desligar Multiplane Overlay (além do OverlayTestMode do tweak 12); requer reiniciar',
     ...regTweak('151', [{ path: 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers', name: 'DisableMultiplaneOverlay', type: 'DWord', data: 1 }]),
-    risk: 'BAIXO RISCO', riskMsg: 'Desliga um recurso de composição de vídeo. Pode aumentar levemente o uso de GPU em vídeo/janelas. Reversível.', benefit: 'Resolve flicker e travadas com alguns drivers e monitores de alta taxa. O efeito depende do driver: meça no Laboratório A/B.', evidence: 'small' },
+    risk: 'BAIXO RISCO', riskMsg: 'Desliga um recurso de composição de vídeo. Pode aumentar levemente o uso de GPU em vídeo/janelas. Reversível.', benefit: 'Resolve flicker e travadas com alguns drivers e monitores de alta taxa. O efeito depende do driver: meça no Antes e depois (em Desempenho).', evidence: 'small' },
 ];
 
 

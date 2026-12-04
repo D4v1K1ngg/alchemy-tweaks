@@ -3,7 +3,7 @@
 const SCREENS = [
   ['diag', 'Diagnóstico', 'examina o PC e aponta o que está limitando'], ['games', 'Meus jogos', 'perfil e dicas por jogo'],
   ['gamemode', 'Modo Jogo', 'prepara o PC automaticamente quando um jogo abre'], ['overlay', 'Overlay', 'mostra FPS e temperatura por cima do jogo'],
-  ['game', 'Analisador de jogo', 'grava o desempenho e mostra travadas'], ['lab', 'Laboratório A/B', 'compara o desempenho antes e depois de um ajuste'],
+  ['game', 'Analisador de jogo', 'grava o desempenho e mostra travadas'], ['lab', 'Antes e depois', 'compara o desempenho antes e depois de um ajuste'],
   ['hardware', 'Hardware', 'temperaturas, clocks e testes da placa e do processador'], ['network', 'Rede', 'ping e latência da internet'],
   ['usb', 'USB', 'mouse, teclado e controladores USB'], ['cleanup', 'Limpeza', 'programas que iniciam com o Windows e memória'],
   ['winhealth', 'Saúde do Windows', 'verifica e repara arquivos do Windows'], ['apps', 'Apps', 'atualiza os programas instalados'],
@@ -42,7 +42,7 @@ function answers(t) {
     ['É seguro?', `${risk} ${t.riskMsg || ''}`.trim()],
     ['Como desfaço?', undo],
     ['Preciso reiniciar?', restart],
-    ['Aumenta o FPS?', `${fps} Para saber no seu PC, compare no Laboratório A/B.`],
+    ['Aumenta o FPS?', `${fps} Para saber no seu PC, use Antes e depois, em Desempenho.`],
   ];
 }
 

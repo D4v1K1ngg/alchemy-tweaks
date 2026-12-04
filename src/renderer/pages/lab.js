@@ -139,15 +139,16 @@ async function abort() {
 }
 
 Pages.lab = {
-  title: 'Laboratório A/B', icon: 'lab', state: L,
+  title: 'Antes e depois', icon: 'lab', state: L,
   render(r, params = {}) {
     root = r; if (params.pick) { L.pick = new Set(params.pick.map(String)); L.q = ''; }
     if (params.auto !== undefined) L.auto = !!params.auto;
     if (params.mode === 'game') { L.mode = 'game'; L.runs = 2; if (params.proc) L.proc = params.proc; loadProcs().then(() => { if (params.proc && L.procs.some(p => p.name === params.proc)) L.proc = params.proc; paint(); }); }
-    r.innerHTML = `<div class="nw"><div class="page-head"><h1>Laboratório A/B</h1><span class="sub-note">Meça antes e depois: descubra quais ajustes realmente mexem no seu PC</span></div><div id="lb-body"></div></div>`;
+    r.innerHTML = `<div class="nw"><div class="page-head"><h1>Antes e depois</h1><span class="sub-note">Descubra quais ajustes realmente mexem no seu PC</span></div><div id="lb-body"></div><div id="lb-more"></div></div>`;
+    foldPage($('#lb-more', r), 'bench', 'Medir o PC sem mudar nada', 'benchmark rápido e histórico das medições');
     paint();
-    window.api.lab.state().then(async s => { L.st = s; if (s.current?.phase === 'measured') L.res = await window.api.lab.analyze({ mode: s.current.mode, before: s.current.before, after: s.current.after }); if (!L.procs.length && L.mode === 'game') await loadProcs(); paint(); });
+    window.api.lab.state().then(async s => { L.st = s; if (s.current?.phase === 'measured') L.res = await window.api.lab.analyze({ mode: s.current.mode, before: s.current.before, after: s.current.after }); if (!L.procs.length && L.mode === 'game') await loadProcs(); paint(); if (params.start && !s.current && S.admin && L.mode === 'bench' && root === r) start(); });
   },
-  destroy() { root = null; },
+  destroy() { root = null; Pages.bench.destroy?.(); },
 };
 })();

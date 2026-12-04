@@ -62,9 +62,10 @@ Pages.gamemode = {
         <div class="panel"><div class="panel-h"><h3>Jogos monitorados</h3></div><div id="gm-games"></div></div></div>
       <div class="grid2" style="margin-top:14px"><div class="panel"><div class="panel-h"><h3>Apps de segundo plano com prioridade reduzida</h3></div><div id="gm-reduce"></div></div>
         <div class="panel"><div class="panel-h"><h3>Últimas sessões</h3></div><div id="gm-hist"></div></div></div></div>`;
+    foldPage(r, 'cleanup', 'Limpar a memória agora', 'esvazia o cache de arquivos em standby', 'only-memory');
     const d = await window.api.gm.get(); G.settings = d.settings; G.status = d.status; G.defaults = d.defaults; paint();
     timerId = setInterval(() => G.status?.session && paint(), 1000);
   },
-  destroy() { clearInterval(timerId); root = null; },
+  destroy() { clearInterval(timerId); root = null; Pages.cleanup.destroy?.(); },
 };
 })();

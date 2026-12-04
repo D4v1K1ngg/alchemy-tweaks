@@ -24,7 +24,7 @@ function zone(relative) {
   const parts = relative.toLowerCase().split('\\');
   if (SYSTEM.has(parts[0]) || (parts.length === 1 && ROOT_FILES.test(parts[0]))) return 'sistema';
   // pasta de jogos na raiz da unidade (C:/Games, D:/Jogos)
-  return APPS.test(relative) || (parts.length > 1 && (parts[0] === 'games' || parts[0] === 'jogos')) ? 'programa' : 'seu';
+  return APPS.test(relative) || parts[0] === 'games' || parts[0] === 'jogos' ? 'programa' : 'seu';
 }
 // o que a tela deixa mandar para a Lixeira: arquivo pessoal de um tipo que reconhecemos
 function canTrash(relative) {

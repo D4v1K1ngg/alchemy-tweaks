@@ -696,9 +696,9 @@ ipcMain.handle('space:scan', async (_e, letter) => {
     log('INFO', `Espaço: analisando ${letter}:`);
     spaceJob = space.scan(root, p => win?.webContents.send('space:progress', p));
     const r = await spaceJob.promise;
-    const safe = await space.measureSafe(root, { sid: sid() });
-    spaceLast = { letter, root: r.root, big: r.big, folders: new Set(r.folders.flatMap(f => [f.rel, ...f.children.map(c => c.rel)])) };
-    return { ...r, letter, safe, advice: space.advice(root, await space.memoryFiles(root)) };
+    const safe = await space.measureSafe(root, { sid: sid() }), advice = space.advice(root, await space.memoryFiles(root));
+    spaceLast = { letter, root: r.root, big: r.big, safe, advice, tree: r.folders, folders: new Set(r.folders.flatMap(f => [f.rel, ...f.children.map(c => c.rel)])) };
+    return { ...r, letter, safe, advice };
   } catch (e) { return { error: e.message }; }
   finally { spaceJob = null; }
 });
@@ -710,7 +710,8 @@ ipcMain.handle('space:clean', async (_e, { letter, ids } = {}) => {
   try {
     for (const id of [].concat(ids || [])) { const r = await space.cleanSafe(String(id), spaceLast.root, { emptyRecycle }); failed += r.failed || 0; log('OK', `Espaço: limpeza "${id}" em ${letter}:`); }
   } catch (e) { return { error: e.message }; }
-  return { freed: (drivesNow().find(d => d.letter === letter)?.free || 0) - before, failed, safe: await space.measureSafe(spaceLast.root, { sid: sid() }) };
+  spaceLast.safe = await space.measureSafe(spaceLast.root, { sid: sid() });
+  return { freed: (drivesNow().find(d => d.letter === letter)?.free || 0) - before, failed, safe: spaceLast.safe };
 });
 // só vai para a Lixeira arquivo que a própria análise listou, conferido de novo na hora (tipo, pasta, tamanho e data)
 ipcMain.handle('space:trash', async (_e, ids) => {
@@ -725,7 +726,21 @@ ipcMain.handle('space:trash', async (_e, ids) => {
       done.push(f.id); log('OK', `Espaço: enviado para a Lixeira: ${full}`);
     } catch (e) { failed.push(`${f.rel} (${e.message})`); log('WARN', `Espaço: ${full} ficou: ${e.message}`); }
   }
-  return { done, failed, safe: await space.measureSafe(spaceLast.root, { sid: sid() }) };
+  spaceLast.big = spaceLast.big.filter(f => !done.includes(f.id)); spaceLast.safe = await space.measureSafe(spaceLast.root, { sid: sid() });
+  return { done, failed, safe: spaceLast.safe };
+});
+// a IA explica a análise: os fatos e a ordem saem do código (space-ai.js)
+ipcMain.handle('space:ai', async (_e, { what, rel } = {}) => {
+  try {
+    if (!spaceLast) return { error: 'Analise a unidade de novo.' };
+    const model = await cuModel(); if (!model) return { error: 'Nenhum modelo de IA instalado (instale na tela IA).' };
+    const ai = require('./space-ai'), drive = drivesNow().find(d => d.letter === spaceLast.letter);
+    const facts = what === 'folder' ? ai.folderFacts(String(rel), { folders: spaceLast.tree, big: spaceLast.big }) : ai.reportFacts({ letter: spaceLast.letter, drive, safe: spaceLast.safe, big: spaceLast.big, folders: spaceLast.tree, advice: spaceLast.advice });
+    if (!facts) return { error: 'Não há dados desta pasta. Analise de novo.' };
+    const id = what === 'folder' ? `folder:${rel}` : 'report';
+    const r = await consultant().complete(model.key, ai.messages(what === 'folder' ? 'folder' : 'report', facts), t => win?.webContents.send('space:token', { id, t }), 700);
+    return { ...r, model: model.name };
+  } catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('space:reveal', (_e, { file, folder } = {}) => {
   if (!spaceLast) return false;

@@ -38,7 +38,8 @@ function detail(g) {
     <h4>Opções de inicialização</h4>${launch}
     <h4>Tweaks recomendados para ${esc(g.kindLabel)}</h4>
     <div class="gm-tw">${g.tweaks.map(t => `<span class="badge ${EV[t.evidence]?.[0] || ''}" title="${esc(t.nome)}">#${esc(t.id)} ${esc(t.nome)}</span>`).join('')}</div>
-    <div class="btnrow" style="margin-top:8px"><button class="btn small" id="gm-tw">Revisar no Tweaks</button><button class="btn small" id="gm-lab" ${g.exeName ? '' : 'disabled'}>Provar no Laboratório A/B</button><button class="btn small" id="gm-meas" ${g.exeName ? '' : 'disabled'}>Medir no Analisador de jogo</button></div>
+    <div class="btnrow" style="margin-top:8px"><button class="btn small" id="gm-tw">Revisar no Tweaks</button><button class="btn small" id="gm-lab" ${g.exeName ? '' : 'disabled'}>Medir antes e depois</button><button class="btn small" id="gm-meas" ${g.exeName ? '' : 'disabled'}>Medir no Analisador de jogo</button></div>
+    <div class="btnrow" style="margin-top:6px"><button class="link" id="gm-adv">Avançado: prioridade, proteção CFG e firewall do jogo ›</button></div>
     <h4>Dicas dentro do jogo</h4><ul class="gm-tips">${g.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
 }
 
@@ -58,7 +59,7 @@ function paint() {
   on('#gm-hide', async () => { await window.api.games.hide({ id: g.id, on: !g.hidden }); M.sel = null; load(); });
   on('#gm-ok', () => setExe(g, false)); on('#gm-pick', () => setExe(g, true));
   on('#gm-copy', async () => { try { await navigator.clipboard.writeText(g.launch); toast('Opções copiadas.'); } catch { toast('Não consegui copiar: selecione o texto e use Ctrl+C.'); } });
-  on('#gm-tw', () => go('tweaks', { select: g.tweaks.map(t => t.id) })); on('#gm-lab', () => go('lab', { pick: g.tweaks.map(t => t.id), mode: 'game', proc: g.exeName })); on('#gm-meas', () => go('game', { proc: g.exeName }));
+  on('#gm-tw', () => go('tweaks', { select: g.tweaks.map(t => t.id) })); on('#gm-adv', () => go('advanced')); on('#gm-lab', () => go('lab', { pick: g.tweaks.map(t => t.id), mode: 'game', proc: g.exeName })); on('#gm-meas', () => go('game', { proc: g.exeName }));
   box.querySelectorAll('[data-act]').forEach(r => (r.onclick = () => (r.dataset.act === 'gm' ? toggleGm(g) : toggleGpu(g))));
 }
 

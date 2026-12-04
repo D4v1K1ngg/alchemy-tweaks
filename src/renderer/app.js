@@ -1,15 +1,22 @@
 // Shell: navegacao, logs, banner de admin e metricas ao vivo.
 let current = null;
+// [título, ícone, abas, telas sem aba (abertas por um botão dentro de outra)]
 const SECTIONS = [
-  ['Início', 'home', ['home']], ['IA', 'spark', ['consult']], ['Diagnóstico', 'diag', ['checkup', 'diag']], ['Tweaks', 'tweaks', ['tweaks']],
-  ['Jogos', 'joy', ['games', 'gamemode', 'overlay']], ['Desempenho', 'fps', ['game', 'lab', 'bench', 'hardware']],
-  ['Rede e USB', 'net', ['network', 'usb', 'advanced']], ['Manutenção', 'clean', ['cleanup', 'space', 'winhealth', 'apps', 'setup']], ['Atualizações', 'update', ['update']], ['Ajuda', 'docs', ['docs']],
+  ['Início', 'home', ['home']], ['IA', 'spark', ['consult']], ['Diagnóstico', 'diag', ['diag'], ['checkup']], ['Tweaks', 'tweaks', ['tweaks'], ['docs']],
+  ['Jogos', 'joy', ['games', 'gamemode', 'overlay', 'game']], ['Desempenho', 'fps', ['lab', 'hardware'], ['bench']],
+  ['Rede e USB', 'net', ['network', 'usb'], ['advanced']], ['Manutenção', 'clean', ['space', 'apps', 'winhealth', 'setup'], ['cleanup']], ['Atualizações', 'update', ['update']],
 ];
+// uma tela inteira dentro de uma parte recolhida de outra: só é montada quando a pessoa abre
+function foldPage(host, name, title, note, cls = '') {
+  const d = el('details', `fold-page ${cls}`, `<summary><b>${esc(title)}</b><span>${esc(note)}</span></summary><div></div>`);
+  d.ontoggle = () => { if (d.open && !d.dataset.on) { d.dataset.on = '1'; Pages[name].render(d.lastElementChild, {}); } };
+  host.append(d); return d;
+}
 const lastTab = {};   // cada secao volta na ultima aba aberta
 function drawTabs(name) {
-  const sec = SECTIONS.find(s => s[2].includes(name)), bar = $('#tabs');
+  const sec = SECTIONS.find(s => s[2].includes(name) || s[3]?.includes(name)), bar = $('#tabs');
   document.querySelectorAll('.nav-item[data-sec]').forEach(b => b.classList.toggle('active', b.dataset.sec === sec?.[0]));
-  if (sec) lastTab[sec[0]] = name;
+  if (sec && sec[2].includes(name)) lastTab[sec[0]] = name;
   bar.hidden = !sec || sec[2].length < 2;
   bar.replaceChildren(...(bar.hidden ? [] : sec[2].map(n => { const b = el('button', 'tab' + (n === name ? ' active' : ''), esc(Pages[n].title)); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', n === name); b.onclick = () => go(n); return b; })));
 }
@@ -42,6 +49,8 @@ go = (name, params) => {
   const page = $('#page'); page.replaceChildren();
   const root = el('div', 'page-in'); page.append(root);
   Pages[name].render(root, params);
+  const parent = SECTIONS.find(s => s[3]?.includes(name));
+  if (parent) { const b = el('button', 'link page-back', `‹ ${esc(parent[0])}`); b.onclick = () => go(lastTab[parent[0]] || parent[2][0]); root.prepend(b); }
 };
 
 function addLog(line) {

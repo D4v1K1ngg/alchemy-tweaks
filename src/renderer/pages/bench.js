@@ -42,7 +42,7 @@ Pages.bench = {
     root = r;
     r.innerHTML = `<div class="nw"><div class="page-head"><h1>Benchmark antes/depois</h1><span class="sub-note">Compare o PC antes e depois de aplicar tweaks</span></div>
       <div class="panel"><div class="bn-bar"><input id="bn-label" class="inp" placeholder="Nome da medição (ex: depois do perfil E-sport)" maxlength="40"><button class="btn primary" id="bn-run">Rodar benchmark</button><button class="btn ghost" id="bn-clear" hidden>Limpar histórico</button><span id="bn-ai"></span></div>
-        <p class="s">A primeira medição vira a <b>baseline</b>; as seguintes mostram a variação (%) contra ela. São micro-testes sintéticos: use para ver tendência, não como nota absoluta. O timer mede a precisão real de <code>setTimeout(1)</code> — onde tweaks de timer aparecem.</p>
+        <p class="s">A primeira medição é a base; as seguintes mostram quanto mudou em relação a ela. São testes curtos: servem para ver tendência, não como nota do PC.</p>
         <div id="bn-state"></div></div>
       <div id="bn-cards" class="bn-grid"></div><div class="panel" style="margin-top:14px;padding:6px 12px"><div id="bn-hist"></div></div></div>`;
     $('#bn-run', r).onclick = run;

@@ -55,6 +55,20 @@ assert.strictEqual(S.zone('Windows\\System32'), 'sistema'); assert.strictEqual(S
     await assert.rejects(S.cleanSafe('inventada', root, { env }), /desconhecida/);
     const adv = S.advice(d, { 'pagefile.sys': 5 });
     assert.deepStrictEqual(adv.map(a => [a.title.split(' (')[0], a.bytes]), [['Arquivo de paginação', 5]]);
+    // a IA: fatos e ordem saem do código; pasta desconhecida não ganha explicação inventada
+    const ai = require('../src/space-ai'), bs = String.fromCharCode(92), G = 2 ** 30;
+    const data = { letter: 'E', drive: { free: 2 * G, total: 48 * G }, safe: [{ id: 'temp', title: 'Arquivos temporários', bytes: G }, { id: 'recycle', title: 'Lixeira', bytes: 3 * G }, { id: 'errors', title: 'Relatórios', bytes: G }],
+      big: [{ rel: ['backap', 'cel', 'v.mp4'].join(bs), size: 5 * G, mtime: Date.UTC(2020, 5, 1), kind: 'video', trash: true }, { rel: ['Jogos', 'x', 'd.pak'].join(bs), size: 9 * G, mtime: Date.now(), kind: 'outro', trash: false }],
+      folders: [{ rel: 'Windows', zone: 'sistema', bytes: 20 * G, files: 10, children: [] }, { rel: 'backap', zone: 'seu', bytes: 6 * G, files: 3, children: [] }, { rel: 'Program Files', zone: 'sistema', bytes: 8 * G, files: 5, children: [] }], advice: [] };
+    const f = ai.reportFacts(data);
+    const at = s => f.indexOf(s);
+    assert(at('1. Limpar o grupo') > 0 && at('2. Conferir e esvaziar a Lixeira') > at('1. Limpar') && at('3. Revisar') > 0 && at('4. Desinstalar') > 0, f);
+    assert(/única cópia/.test(f) && /2020/.test(f) && /ganho seria de 4,0 GB: a unidade passaria a ter cerca de 6,0 GB livres/.test(f) && !/Relatórios/.test(f), f);
+    assert(!/d\.pak/.test(f) && /O que é "Windows": o próprio Windows/.test(f) && !/O que é "backap"/.test(f));
+    assert(/o app não apaga/.test(ai.folderFacts('Jogos', { folders: [{ rel: 'Jogos', zone: 'programa', bytes: 9 * G, files: 1, children: [] }], big: data.big })));
+    assert.strictEqual(ai.folderFacts('nao existe', data), null);
+    assert(!/Desinstalar/.test(ai.reportFacts({ ...data, folders: [{ rel: '$RECYCLE.BIN', zone: 'sistema', bytes: 5 * G, children: [] }, { rel: 'SteamLibrary', zone: 'programa', bytes: 1000, children: [] }] })), 'lixeira e pasta minúscula não viram passo');
+    assert(/Não adivinhe pelo nome/.test(ai.messages('folder', 'x')[0].content));
     console.log('space OK');
   } finally { fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(outside, { recursive: true, force: true }); }
 })().catch(e => { console.error(e); process.exit(1); });

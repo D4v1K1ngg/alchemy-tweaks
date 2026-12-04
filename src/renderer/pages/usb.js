@@ -1,5 +1,5 @@
 (() => {
-const CHIP = { 0: ['ok', 'CHIP 0 · direto na CPU'], 1: ['warn', 'CHIP 1 · via chipset'] };
+const CHIP = { 0: ['ok', 'Direto no processador'], 1: ['warn', 'Passa pelo chipset'] };
 const U = { data: null, busy: false };
 let root;
 

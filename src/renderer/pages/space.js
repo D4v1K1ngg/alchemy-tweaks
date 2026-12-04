@@ -1,6 +1,6 @@
 (() => {
 // Espaço em disco: o que ocupa cada unidade e o que dá para liberar. Nada é apagado sem marcar e confirmar.
-const P = { drives: [], letter: null, scanning: false, progress: null, res: null, busy: false, pick: new Set(), safe: new Set(), error: '' };
+const P = { drives: [], letter: null, scanning: false, progress: null, res: null, busy: false, pick: new Set(), safe: new Set(), error: '', ai: {}, writing: null, open: new Set() };
 let root;
 const ZONE = { sistema: ['r-mod', 'do Windows ou de programas instalados'], programa: ['applied', 'de programa ou jogo'], seu: ['r-baixo', 'outras pastas'] };
 const OFF_BY_DEFAULT = new Set(['errors', 'recycle']);   // pistas de travamento e a Lixeira: o dono marca se quiser
@@ -12,6 +12,26 @@ function drivesBar() {
   return `<div class="sp-drives">${P.drives.map(d => { const pct = d.total ? (1 - d.free / d.total) * 100 : 0;
     return `<button class="sp-drive${d.letter === P.letter ? ' on' : ''}" data-drive="${d.letter}" ${P.scanning || P.busy ? 'disabled' : ''}><b>${d.letter}:</b><span>${fmtBytes(d.free)} livres de ${fmtBytes(d.total)}</span><i><em style="width:${pct.toFixed(0)}%" class="${pct > 95 ? 'crit' : pct > 88 ? 'warn' : ''}"></em></i></button>`; }).join('')}</div>`;
 }
+
+// o que a IA escreveu (relatório da unidade ou explicação de uma pasta)
+const aiText = id => { const a = P.ai[id]; if (!a) return ''; return `<div class="sp-ai" id="sp-ai-${esc(id)}">${a.error ? `<div class="notice err">${esc(a.error)}</div>` : aiBody(a)}</div>`; };
+const aiBody = a => `${a.text ? mdLite(a.text, new Set()) : '<span class="cs-dots" aria-label="Escrevendo"><i></i><i></i><i></i></span>'}${a.risky ? '<div class="cs-risk">Atenção: este texto fala em mexer em proteção ou registro. Não siga sem confirmar.</div>' : ''}`;
+function aiPanel() {
+  return `<div class="panel sp-block"><div class="panel-h"><h3>Explicação da IA</h3><span>ela recebe nomes, tamanhos e datas, aqui no seu PC; não apaga nem marca nada</span></div>
+    ${aiText('report')}<div class="btnrow">${P.writing === 'report' ? '<button class="btn small" data-a="ai-stop">Parar</button>' : `<button class="btn small${P.ai.report ? ' ghost' : ' primary'}" data-a="ai">${P.ai.report ? 'Explicar de novo' : 'Explicar com a IA'}</button>`}${P.ai.report?.text && !P.writing ? '<span class="s">Conteúdo gerado por IA: pode ter erros.</span>' : ''}</div></div>`;
+}
+async function explain(what, rel) {
+  const id = what === 'folder' ? `folder:${rel}` : 'report';
+  if (P.writing) return toast('A IA está escrevendo. Aguarde ou clique em Parar.');
+  P.writing = id; P.ai[id] = { text: '' }; if (rel) P.open.add(rel.split('\\')[0]); keep(paint);
+  const r = await window.api.space.ai({ what, rel });
+  P.writing = null;
+  if (P.ai[id]) P.ai[id] = r.error ? { error: r.error } : { text: r.text || P.ai[id].text, risky: r.risky };
+  keep(paint);
+}
+// redesenha sem perder a posição da rolagem
+const keep = draw => { const y = $('#page .page-in')?.scrollTop; draw(); const page = $('#page .page-in'); if (page && y != null) page.scrollTop = y; };
+const askButton = rel => `<button class="btn small ghost" data-what="${esc(rel)}">O que é isto?</button>`;
 
 function safePanel(r) {
   if (!r.safe.length) return '<div class="panel sp-block"><div class="panel-h"><h3>Seguro limpar</h3></div><p class="muted-note">Nenhum temporário ou cache relevante nesta unidade.</p></div>';
@@ -34,8 +54,8 @@ function yoursPanel(r) {
 function foldersPanel(r) {
   const max = r.folders[0]?.bytes || 1;
   return `<div class="panel sp-block"><div class="panel-h"><h3>Maiores pastas</h3><span>${fmtBytes(r.bytes)} em ${r.files.toLocaleString('pt-BR')} arquivos lidos</span></div>
-    ${r.folders.map(f => `<details class="sp-folder"><summary><div><b>${esc(f.rel)}</b><span class="badge ${ZONE[f.zone][0]}">${ZONE[f.zone][1]}</span><i><em style="width:${(f.bytes / max * 100).toFixed(1)}%"></em></i></div><strong>${fmtBytes(f.bytes)}</strong><button class="btn small ghost" data-folder="${esc(f.rel)}">Abrir</button></summary>
-      ${f.children.map(c => `<div class="sp-row sp-child"><div><b>${esc(name(c.rel))}</b></div><strong>${fmtBytes(c.bytes)}</strong><button class="btn small ghost" data-folder="${esc(c.rel)}">Abrir</button></div>`).join('') || '<p class="s">Os arquivos estão direto nesta pasta.</p>'}</details>`).join('')}
+    ${r.folders.map(f => `<details class="sp-folder" data-top="${esc(f.rel)}" ${P.open.has(f.rel) ? 'open' : ''}><summary><div><b>${esc(f.rel)}</b><span class="badge ${ZONE[f.zone][0]}">${ZONE[f.zone][1]}</span><i><em style="width:${(f.bytes / max * 100).toFixed(1)}%"></em></i></div><strong>${fmtBytes(f.bytes)}</strong>${askButton(f.rel)}<button class="btn small ghost" data-folder="${esc(f.rel)}">Abrir</button></summary>${aiText(`folder:${f.rel}`)}
+      ${f.children.map(c => `<div class="sp-row sp-child"><div><b>${esc(name(c.rel))}</b></div><strong>${fmtBytes(c.bytes)}</strong>${askButton(c.rel)}<button class="btn small ghost" data-folder="${esc(c.rel)}">Abrir</button></div>${aiText(`folder:${c.rel}`)}`).join('') || '<p class="s">Os arquivos estão direto nesta pasta.</p>'}</details>`).join('')}
     ${r.denied ? `<p class="s">${r.denied} item(ns) não puderam ser lidos (sem permissão ou em uso).</p>` : ''}</div>`;
 }
 
@@ -43,7 +63,7 @@ function results() {
   const r = P.res; if (!r) return '<p class="muted-note">Escolha uma unidade e clique em Analisar. A análise só lê nomes, tamanhos e datas; não abre o conteúdo dos arquivos e não altera nada.</p>';
   const others = r.big.filter(f => !f.trash);
   return `${r.advice.length ? `<div class="panel sp-block"><div class="panel-h"><h3>Vale saber</h3></div>${r.advice.map(a => `<div class="sp-row"><div><b>${esc(a.title)}</b><small>${esc(a.text)}</small></div>${a.bytes ? `<strong>${fmtBytes(a.bytes)}</strong>` : ''}${a.settings ? `<button class="btn small" data-settings="${esc(a.settings)}">Abrir configurações</button>` : ''}</div>`).join('')}</div>` : ''}
-    ${safePanel(r)}${yoursPanel(r)}${foldersPanel(r)}
+    ${aiPanel()}${safePanel(r)}${yoursPanel(r)}${foldersPanel(r)}
     ${others.length ? `<details class="panel sp-block sp-others"><summary><b>Outros arquivos grandes</b> <span class="s">${others.length}, só para você saber: o app não apaga estes</span></summary><p class="s">São do Windows, de programas, jogos ou de um tipo que não dá para apagar com segurança. Programa e jogo se removem pelo desinstalador ou pela loja.</p>${others.slice(0, 60).map(f => fileRow(f, false)).join('')}</details>` : ''}`;
 }
 
@@ -58,7 +78,8 @@ function paint() {
 
 async function scan() {
   if (P.scanning) return;
-  Object.assign(P, { scanning: true, progress: null, res: null, error: '' }); P.pick.clear(); paint();
+  if (P.writing) window.api.space.aiStop();
+  Object.assign(P, { scanning: true, progress: null, res: null, error: '', ai: {}, writing: null }); P.pick.clear(); P.open.clear(); paint();
   const r = await window.api.space.scan(P.letter); P.scanning = false;
   if (r.error) P.error = r.error;
   else { P.res = r; P.safe = new Set(r.safe.filter(s => !OFF_BY_DEFAULT.has(s.id)).map(s => s.id)); }
@@ -92,8 +113,10 @@ async function trash() {
 
 function click(e) {
   const b = e.target.closest('button'); if (!b || !root.contains(b)) return;
-  const { a, drive, open, folder, settings } = b.dataset;
-  if (drive) { P.letter = drive; if (P.res?.letter !== drive) { P.res = null; P.pick.clear(); } P.error = ''; return paint(); }
+  const { a, drive, open, folder, settings, what } = b.dataset;
+  if (what !== undefined) { e.preventDefault(); return explain('folder', what); }
+  if (a === 'ai') return explain('report'); if (a === 'ai-stop') return window.api.space.aiStop();
+  if (drive) { P.letter = drive; if (P.res?.letter !== drive) { P.res = null; P.pick.clear(); P.ai = {}; P.open.clear(); } P.error = ''; return paint(); }
   if (open !== undefined) return window.api.space.reveal({ file: Number(open) });
   if (folder !== undefined) { e.preventDefault(); return window.api.space.reveal({ folder }); }
   if (settings) return window.api.openSettings(settings);
@@ -102,9 +125,13 @@ function click(e) {
 function change(e) {
   const { safe, file } = e.target.dataset;
   if (safe) { e.target.checked ? P.safe.add(safe) : P.safe.delete(safe); } else if (file !== undefined) { e.target.checked ? P.pick.add(Number(file)) : P.pick.delete(Number(file)); } else return;
-  const y = $('#page .page-in')?.scrollTop; paint(); const page = $('#page .page-in'); if (page && y != null) page.scrollTop = y;
+  keep(paint);
 }
 
+window.api.space.onToken(({ id, t }) => {
+  const a = P.ai[id]; if (!a || P.writing !== id) return;
+  a.text += t; const box = root?.isConnected && document.getElementById(`sp-ai-${id}`); if (box) box.innerHTML = aiBody(a);
+});
 window.api.space.onProgress(p => {
   P.progress = p; if (!root?.isConnected || !P.scanning) return;
   const c = $('#sp-count', root), d = $('#sp-dir', root); if (c) c.textContent = `${p.files.toLocaleString('pt-BR')} arquivos · ${fmtBytes(p.bytes)}`; if (d) d.textContent = p.dir;
@@ -116,7 +143,7 @@ Pages.space = {
     const first = root !== r; root = r;
     if (params.letter && !P.scanning) { if (P.letter !== params.letter) P.res = null; P.letter = params.letter; }
     r.innerHTML = '<div class="nw"><div class="page-head"><h1>Espaço em disco</h1><span class="sub-note">Veja o que ocupa cada unidade e o que dá para liberar</span></div><div id="sp-body"></div></div>';
-    if (first) { r.addEventListener('click', click); r.addEventListener('change', change); }
+    if (first) { r.addEventListener('click', click); r.addEventListener('change', change); r.addEventListener('toggle', e => { const k = e.target.dataset?.top; if (k) e.target.open ? P.open.add(k) : P.open.delete(k); }, true); }
     paint(); refreshDrives();
   },
   destroy() { root = null; },

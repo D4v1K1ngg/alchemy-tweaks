@@ -199,8 +199,8 @@ Pages.diag = {
   render(r, params = {}) {
     root = r; if (params.focus) D.focus = params.focus;
     r.innerHTML = `<div class="nw"><div class="page-head"><h1>Diagnóstico do PC</h1><div id="dg-machine" class="sub-note dg-machine"></div>
-      <button class="btn ghost small" id="dg-export" hidden>Exportar relatório</button><button class="btn primary" id="dg-run" hidden>Analisar PC</button></div><div id="dg-body"></div></div>`;
-    $('#dg-run', r).onclick = run;
+      <button class="btn ghost small" id="dg-export" hidden>Exportar relatório</button><button class="btn" id="dg-checkup" title="Analisa o PC inteiro, mostra o plano e corrige o que você marcar">Corrigir para mim</button><button class="btn primary" id="dg-run" hidden>Analisar PC</button></div><div id="dg-body"></div></div>`;
+    $('#dg-run', r).onclick = run; $('#dg-checkup', r).onclick = () => go('checkup');
     $('#dg-export', r).onclick = async () => { const x = await window.api.diag.export(); toast(x.error || (x.path ? 'Relatório salvo.' : 'Cancelado.')); };
     paint();
     if (!D.res && !D.running) window.api.diag.last().then(l => { if (l?.result && !D.res && !D.running) { Object.assign(D, { res: l.result, prev: l.prev, changes: l.changes, hist: l.history || [], area: 'all' }); paint(); } else if (!l) window.api.diag.history().then(h => { D.prev = h.at(-1) || null; D.hist = h; }); });

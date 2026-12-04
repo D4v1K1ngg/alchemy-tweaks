@@ -174,10 +174,10 @@ function click(e) {
 }
 
 Pages.checkup = {
-  title: 'Check-up', icon: 'diag', state: C,
+  title: 'Corrigir para mim', icon: 'diag', state: C,
   render(r) {
     root = r;
-    r.innerHTML = '<div class="nw cu"><div class="page-head"><h1>Check-up completo</h1><span class="sub-note">Analisa o PC inteiro, mostra o plano e corrige o que você marcar</span></div><div id="cu-body"></div></div>';
+    r.innerHTML = '<div class="nw cu"><div class="page-head"><h1>Corrigir para mim</h1><span class="sub-note">Analisa o PC inteiro, mostra o plano e corrige o que você marcar</span></div><div id="cu-body"></div></div>';
     r.addEventListener('click', click);
     r.addEventListener('change', e => {
       if (e.target.id === 'cu-restore') C.restore = e.target.checked;

@@ -1,5 +1,17 @@
 [
   {
+    "versao": "5.20.0",
+    "data": "2026-12-04",
+    "titulo": "Telas mais limpas e a IA explicando os seus discos",
+    "itens": [
+      "**Menos telas:** o Check-up virou o botão “Corrigir para mim” no Diagnóstico; Benchmark e Laboratório viraram “Antes e depois”; o analisador de jogo foi para Jogos; Limpeza e Apps viraram “Programas”.",
+      "**Tweaks mais simples:** abre nos recomendados para este PC, com os perfis em uma lista e “Medir antes e depois” como uma caixa de marcar.",
+      "**O que é avançado ficou recolhido:** abre pela Rede ou pela página do jogo. A documentação virou o botão “Ver comandos” de cada ajuste.",
+      "**Espaço em disco com IA:** “Explicar com a IA” e “O que é isto?” em cada pasta. Ela não apaga nem marca nada.",
+      "Quatro artigos sobre pastas comuns entraram na base técnica."
+    ]
+  },
+  {
     "versao": "5.19.0",
     "data": "2026-12-04",
     "titulo": "Veja o que está ocupando os seus discos",

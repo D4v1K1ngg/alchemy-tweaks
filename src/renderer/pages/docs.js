@@ -34,10 +34,11 @@ function paint() {
 }
 
 Pages.docs = {
-  title: 'Documentação', icon: 'docs',
-  render(r) {
+  title: 'Comandos dos ajustes', icon: 'docs',
+  render(r, params = {}) {
     root = r;
-    r.innerHTML = `<div class="nw"><div class="page-head"><h1>Documentação</h1><span class="sub-note">Tudo que cada tweak faz, com os comandos exatos — <span id="dc-count"></span></span>
+    if (params.focus) { D.q = ''; D.risk = 'all'; D.open = new Set([params.focus]); }
+    r.innerHTML = `<div class="nw"><div class="page-head"><h1>Comandos dos ajustes</h1><span class="sub-note">Tudo que cada tweak faz, com os comandos exatos — <span id="dc-count"></span></span>
         <div class="search"><input id="dc-search" type="search" placeholder="Buscar por nome, chave de registro, serviço…" autocomplete="off"></div></div>
       <div class="chips" id="dc-chips"></div><div id="dc-list" class="doc-list"></div></div>`;
     const chips = $('#dc-chips', r);
@@ -47,6 +48,7 @@ Pages.docs = {
     });
     const s = $('#dc-search', r); s.value = D.q; s.oninput = e => { D.q = e.target.value; paint(); };
     paint();
+    if (params.focus) [...r.querySelectorAll('.doc')].find(d => d.querySelector('.id')?.textContent === `#${params.focus}`)?.scrollIntoView({ block: 'center' });
   },
   destroy() { root = null; },
 };

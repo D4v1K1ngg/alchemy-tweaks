@@ -112,7 +112,9 @@ Pages.network = {
         <canvas id="nw-graph" class="graph"></canvas>
         <div class="legend">${Object.values(PHASE).map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
         <div id="nw-result"></div>
-      </div></div>`;
+      </div>
+      <button class="link" id="nw-adv" style="margin-top:10px">Avançado: MTU da rede, firewall e prioridade por jogo ›</button></div>`;
+    $('#nw-adv', r).onclick = () => go('advanced');
     $('#nw-quick-btn', r).onclick = runQuick; $('#nw-bloat-btn', r).onclick = runBloat;
     $('#nw-bloat-btn', r).disabled = N.running;
     paintQuick(); paintAdapters(); paintResult(); drawGraph();

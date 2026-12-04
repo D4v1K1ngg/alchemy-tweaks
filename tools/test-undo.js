@@ -88,6 +88,23 @@ ${m.remove}
     assert(!k.results[1].ok && /Sem valor guardado/.test(k.results[1].error), 'sem valor guardado não pode fingir que reverteu');
     assert(!e.tweaks.some(t => /\[wmiclass\]/i.test(t.apply + t.remove)), 'propriedade gravada na classe WMI não funciona');
 
+    // 6d) falhas vistas num PC real: #06 ("Sem Suporte") e #130 ("Acesso negado"), com powercfg e reg falsos
+    const t06 = e.byId.get('06'), t130 = e.byId.get('130');
+    const fakes = `$global:calls = @()
+function powercfg { $global:calls += ('powercfg ' + ($args -join ' ')); if ($args[0] -eq '-setactive' -and $global:refuse) { throw 'Sem Suporte' } }
+function reg { $global:calls += ('reg ' + ($args -join ' ')); if ($global:denyWidgets -and ($args -contains 'TaskbarDa')) { throw 'ERRO: Acesso negado.' } }
+function Get-ActivePowerSchemeGuid { '381b4222-f694-41f0-9685-ff5bb260df2e' }`;
+    const said = o => o.out.filter(l => l.startsWith('CALL ')).join('\n');
+    const dumpCalls = '\n$global:calls | ForEach-Object { Write-Output ("CALL " + $_) }';
+    const p1 = await run(`${isolate}\n${fakes}\n$global:refuse = $true\ntry {\n${t06.apply}\n} catch { Write-Output ('CALL erro ' + $_) }${dumpCalls}`);
+    assert(/erro Este PC nao aceita o plano Desempenho Maximo/.test(said(p1)) && /powercfg -delete a1c4e5b0/.test(said(p1)) && !/PowerThrottlingOff/.test(said(p1)), said(p1));
+    const p2 = await run(`${isolate}\n${fakes}\n$global:refuse = $false\n${t06.apply}${dumpCalls}`);
+    assert(p2.results[0].ok && /duplicatescheme e9a42b02-\S+ a1c4e5b0/.test(said(p2)) && /-setactive a1c4e5b0/.test(said(p2)) && !/-setactive e9a42b02/.test(said(p2)) && /PowerThrottlingOff/.test(said(p2)), said(p2));
+    const p3 = await run(`${fakes}\n$global:denyWidgets = $true\n${t130.apply}${dumpCalls}`);
+    assert(p3.results[0].ok && /SearchboxTaskbarMode/.test(said(p3)) && /TaskbarMn/.test(said(p3)) && /Policies\\Microsoft\\Dsh/.test(said(p3)), said(p3));
+    const p4 = await run(`${fakes}\n$global:denyWidgets = $false\n${t130.apply}${dumpCalls}`);
+    assert(p4.results[0].ok && !/Dsh/.test(said(p4)), said(p4));
+
     // 7) o script gerado do catálogo guarda no apply só o que ainda não consta aplicado e envolve a reversão
     assert(/Start-Capture '01' \$true/.test(e.buildScript(['01'], 'apply')) && /Start-Capture '01' \$false/.test(e.buildScript(['01'], 'apply', { '01': 1 })) && /Invoke-Revert '01'/.test(e.buildScript(['01'], 'remove')));
     for (const t of e.tweaks) assert(/Get-TweakRollbackSnapshot/.test(t.apply) || !/(?<!Save-)Set-TweakRollbackSnapshot\s+["']/.test(t.apply), `#${t.id} regrava o original`);

@@ -703,6 +703,35 @@ ipcMain.handle('space:scan', async (_e, letter) => {
   finally { spaceJob = null; }
 });
 ipcMain.handle('space:cancel', () => spaceJob?.cancel());
+// arquivos duplicados (lê o conteúdo para comparar; tudo no PC)
+const dupes = require('./space-dupes');
+ipcMain.handle('space:dupes', async () => {
+  if (!spaceLast) return { error: 'Analise a unidade primeiro.' };
+  if (spaceJob) return { error: 'Já há uma análise em andamento.' };
+  try {
+    log('INFO', `Espaço: procurando duplicados em ${spaceLast.letter}:`);
+    spaceJob = dupes.scan(spaceLast.root, p => win?.webContents.send('space:progress', p));
+    const r = await spaceJob.promise; spaceLast.dupes = r.groups;
+    return r;
+  } catch (e) { return { error: e.message }; }
+  finally { spaceJob = null; }
+});
+// nunca manda para a Lixeira todas as cópias; confere de novo, uma a uma, antes de cada envio
+ipcMain.handle('space:dupes-trash', async (_e, ids) => {
+  if (!spaceLast?.dupes) return { error: 'Procure os duplicados de novo.' };
+  const { ok, blocked } = dupes.choose(spaceLast.dupes, [].concat(ids || [])), done = [], failed = [];
+  for (const f of ok) {
+    const full = path.join(spaceLast.root, f.rel);
+    try {
+      if (!dupes.stillSafe(spaceLast.root, f)) throw new Error('mudou desde a busca, ou a cópia que ficaria sumiu');
+      if (!FAKE_RUN) await shell.trashItem(full);
+      done.push(f.id); log('OK', `Espaço: duplicado enviado para a Lixeira: ${full}`);
+    } catch (e) { failed.push(`${f.rel} (${e.message})`); log('WARN', `Espaço: ${full} ficou: ${e.message}`); }
+  }
+  const gone = new Set(done);
+  spaceLast.dupes = spaceLast.dupes.map(g => ({ ...g, files: g.files.filter(f => !gone.has(f.id)) })).filter(g => g.files.length > 1).map(g => ({ ...g, wasted: g.size * (g.files.length - 1) }));
+  return { done, failed, blocked, groups: spaceLast.dupes };
+});
 ipcMain.handle('space:clean', async (_e, { letter, ids } = {}) => {
   if (!spaceLast || spaceLast.letter !== letter) return { error: 'Analise a unidade de novo.' };
   if (FAKE_RUN) return { freed: 0, failed: 0, safe: [] };
@@ -742,8 +771,10 @@ ipcMain.handle('space:ai', async (_e, { what, rel } = {}) => {
     return { ...r, model: model.name };
   } catch (e) { return { error: e.message }; }
 });
-ipcMain.handle('space:reveal', (_e, { file, folder } = {}) => {
+ipcMain.handle('space:reveal', (_e, { file, folder, dupe } = {}) => {
   if (!spaceLast) return false;
+  const d = dupe === undefined ? null : spaceLast.dupes?.flatMap(g => g.files).find(x => x.id === dupe);
+  if (d) { shell.showItemInFolder(path.join(spaceLast.root, d.rel)); return true; }
   const f = spaceLast.big.find(x => x.id === file);
   if (f) { shell.showItemInFolder(path.join(spaceLast.root, f.rel)); return true; }
   if (folder && spaceLast.folders.has(folder)) { shell.openPath(path.join(spaceLast.root, folder)); return true; }

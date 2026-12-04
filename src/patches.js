@@ -225,6 +225,48 @@ Write-Output 'Devolvendo a configuracao anterior da memoria virtual; vale depois
     riskMsg: 'O Windows passa a escolher o tamanho do arquivo de paginação; o valor manual que você tinha fica guardado. Só vale depois de reiniciar.',
   });
 
+  // #06 e #42 ("Sem Suporte" num PC real): o original criava uma copia do plano (com codigo novo) e depois ativava o
+  // codigo do modelo, que nem todo PC aceita; cada aplicacao ainda deixava outra copia para tras
+  const ULTIMATE = 'a1c4e5b0-6d15-4c06-9a11-000000000006';   // codigo fixo da nossa copia
+  fix('06', {
+    apply: `Save-OriginalSnapshot "06" @{
+    ActivePowerScheme  = Get-ActivePowerSchemeGuid
+    PowerThrottlingOff = Get-RegistryValueSnapshot -Path "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling" -Name "PowerThrottlingOff"
+}
+$ours = '${ULTIMATE}'
+$had = (powercfg /list | Out-String) -match $ours
+try {
+    if (-not $had) { powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 $ours | Out-Null }
+    powercfg -setactive $ours | Out-Null
+} catch {
+    if (-not $had) { try { powercfg -delete $ours | Out-Null } catch {} }
+    throw 'Este PC nao aceita o plano Desempenho Maximo (comum em notebooks). Nada foi mudado.'
+}
+reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling" /v "PowerThrottlingOff" /t REG_DWORD /d 1 /f 2>$null | Out-Null`,
+    remove: `${byId.get('06').remove}\ntry { powercfg -delete ${ULTIMATE} 2>$null | Out-Null } catch {}`,
+  });
+  fix('42', {
+    apply: byId.get('42').apply.replace(/powercfg -duplicatescheme 8c5e7fda[^\n]*\n\s*powercfg -setactive 8c5e7fda[^\n]*/, `try {
+          if (-not ((powercfg /list | Out-String) -match '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c')) { powercfg -duplicatescheme 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c | Out-Null }
+          powercfg -setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c | Out-Null
+      } catch { throw 'Este PC nao aceita o plano Alto Desempenho (comum em notebooks). Nada foi mudado.' }`),
+  });
+  // #130 ("Acesso negado" no mesmo PC): o Windows 11 recente protege o botao dos Widgets, e a falha pulava a Busca.
+  // Chat e Busca vao primeiro; se o botao for bloqueado, os Widgets saem pela politica do Windows (a mesma do #35)
+  const ADV = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced', SEARCH = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search';
+  fix('130', {
+    apply: `reg add "${ADV}" /v "TaskbarMn" /t REG_DWORD /d 0 /f 2>$null | Out-Null
+reg add "${SEARCH}" /v "SearchboxTaskbarMode" /t REG_DWORD /d 0 /f 2>$null | Out-Null
+try { reg add "${ADV}" /v "TaskbarDa" /t REG_DWORD /d 0 /f 2>$null | Out-Null }
+catch {
+    reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh" /v "AllowNewsAndInterests" /t REG_DWORD /d 0 /f 2>$null | Out-Null
+    Write-Output 'O Windows nao deixa esconder so o botao dos Widgets: eles foram desativados pela politica do Windows.'
+}`,
+    remove: `reg add "${ADV}" /v "TaskbarMn" /t REG_DWORD /d 1 /f 2>$null | Out-Null
+reg add "${SEARCH}" /v "SearchboxTaskbarMode" /t REG_DWORD /d 1 /f 2>$null | Out-Null
+try { reg add "${ADV}" /v "TaskbarDa" /t REG_DWORD /d 1 /f 2>$null | Out-Null } catch { Write-Output 'O Windows nao deixa mudar o botao dos Widgets por aqui.' }`,
+  });
+
   // evidencia + notas
   for (const t of tweaks) {
     for (const k of ['nome', 'desc', 'riskMsg', 'benefit']) t[k] = accent(t[k]);

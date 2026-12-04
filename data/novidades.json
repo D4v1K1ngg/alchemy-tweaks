@@ -1,5 +1,16 @@
 [
   {
+    "versao": "5.21.0",
+    "data": "2026-12-04",
+    "titulo": "Arquivos duplicados e duas falhas corrigidas",
+    "itens": [
+      "**Procurar duplicados** (em Espaço em disco): acha fotos, vídeos, músicas, documentos e compactados idênticos. Nunca deixa apagar todas as cópias, e o que você marcar vai para a Lixeira.",
+      "**Plano Desempenho Máximo (#06) corrigido:** falhava com “Sem Suporte” e deixava cópias do plano. Se o PC não aceitar, o app avisa e não muda nada.",
+      "**Barra de tarefas (#130) corrigida:** falhava com “Acesso negado” nos Widgets e deixava a Busca sem mudar.",
+      "O plano Alto Desempenho (#42) deixou de acumular cópias."
+    ]
+  },
+  {
     "versao": "5.20.0",
     "data": "2026-12-04",
     "titulo": "Telas mais limpas e a IA explicando os seus discos",

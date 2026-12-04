@@ -1,6 +1,6 @@
 (() => {
 // Espaço em disco: o que ocupa cada unidade e o que dá para liberar. Nada é apagado sem marcar e confirmar.
-const P = { drives: [], letter: null, scanning: false, progress: null, res: null, busy: false, pick: new Set(), safe: new Set(), error: '', ai: {}, writing: null, open: new Set() };
+const P = { drives: [], letter: null, scanning: false, progress: null, res: null, busy: false, pick: new Set(), safe: new Set(), error: '', ai: {}, writing: null, open: new Set(), dupes: null, finding: null, dpick: new Set() };
 let root;
 const ZONE = { sistema: ['r-mod', 'do Windows ou de programas instalados'], programa: ['applied', 'de programa ou jogo'], seu: ['r-baixo', 'outras pastas'] };
 const OFF_BY_DEFAULT = new Set(['errors', 'recycle']);   // pistas de travamento e a Lixeira: o dono marca se quiser
@@ -59,11 +59,51 @@ function foldersPanel(r) {
     ${r.denied ? `<p class="s">${r.denied} item(ns) não puderam ser lidos (sem permissão ou em uso).</p>` : ''}</div>`;
 }
 
+// duplicados: busca à parte (mais demorada, porque lê o conteúdo para comparar)
+function dupesPanel() {
+  const d = P.dupes, head = '<div class="panel-h"><h3>Arquivos duplicados</h3><span>fotos, vídeos, músicas, documentos e compactados seus, a partir de 1 MB</span></div>';
+  if (P.finding) return `<div class="panel sp-block">${head}<p id="sp-dup-now">${dupNow(P.finding)}</p><div class="btnrow"><button class="btn small" data-a="cancel">Cancelar</button></div></div>`;
+  if (!d) return `<div class="panel sp-block">${head}<p class="s">Para comparar, o app lê o conteúdo dos arquivos aqui no seu PC; nada é enviado. Pode levar vários minutos. Windows, programas, jogos, projetos e OneDrive ficam de fora.</p><div class="btnrow"><button class="btn small" data-a="dupes">Procurar duplicados</button></div></div>`;
+  const files = d.groups.flatMap(g => g.files), total = files.filter(x => P.dpick.has(x.id)).reduce((a, x) => a + x.size, 0);
+  if (!d.groups.length) return `<div class="panel sp-block">${head}<p class="muted-note">Nenhum arquivo repetido nesta unidade.</p></div>`;
+  return `<div class="panel sp-block">${head}<p class="s"><b>${d.groups.length}</b> grupo(s) de arquivos idênticos; as cópias a mais ocupam <b>${fmtBytes(d.groups.reduce((a, g) => a + g.wasted, 0))}</b>. Nada vem marcado, e o app nunca deixa apagar todas as cópias de um grupo.</p>
+    <div class="btnrow"><button class="btn small" data-a="dup-auto">Marcar as cópias (fica a mais antiga)</button>${P.dpick.size ? '<button class="link" data-a="dup-none">Desmarcar</button>' : ''}</div>
+    ${d.groups.slice(0, 80).map(g => { const all = g.files.every(x => P.dpick.has(x.id)); return `<div class="sp-group"><div class="sp-group-h"><b>${g.files.length} cópias de ${fmtBytes(g.size)}</b>${all ? '<span class="badge r-alto">deixe pelo menos uma</span>' : ''}</div>
+      ${g.files.map(x => `<div class="sp-row"><input type="checkbox" data-dup="${x.id}" aria-label="Marcar ${esc(name(x.rel))}" ${P.dpick.has(x.id) ? 'checked' : ''}><div><b title="${esc(x.rel)}">${esc(name(x.rel))}</b><small>${esc(folderOf(x.rel))} · alterado em ${day(x.mtime)}</small></div><button class="btn small ghost" data-dopen="${x.id}">Abrir pasta</button></div>`).join('')}</div>`; }).join('')}
+    ${d.groups.length > 80 ? `<p class="s">Mostrando os 80 grupos que mais ocupam, de ${d.groups.length}.</p>` : ''}
+    <div class="btnrow"><button class="btn primary small" data-a="dup-trash" ${total && !P.busy ? '' : 'disabled'}>Enviar para a Lixeira (${fmtBytes(total)})</button></div></div>`;
+}
+const dupNow = p => (p.stage === 'comparar' ? `Comparando o conteúdo: ${fmtBytes(p.done)} de ${fmtBytes(p.total)}` : p.stage === 'listar' ? `Procurando arquivos: ${p.files.toLocaleString('pt-BR')} vistos` : 'Começando…');
+async function findDupes() {
+  if (P.finding || P.scanning) return;
+  P.finding = {}; P.dpick.clear(); P.error = ''; keep(paint);
+  const r = await window.api.space.dupes(); P.finding = null;
+  if (r.error) P.error = r.error; else P.dupes = r;
+  keep(paint);
+}
+async function trashDupes() {
+  const files = P.dupes.groups.flatMap(g => g.files).filter(x => P.dpick.has(x.id));
+  const full = P.dupes.groups.filter(g => g.files.every(x => P.dpick.has(x.id))).length;
+  if (full) return toast(`Em ${full} grupo(s) todas as cópias estão marcadas. Deixe pelo menos uma.`);
+  if (!(await confirmModal('Enviar cópias para a Lixeira?', `<p><b>${files.length}</b> cópia(s); de cada grupo fica pelo menos uma:</p><ul>${files.slice(0, 8).map(x => `<li>${esc(x.rel)} — ${fmtBytes(x.size)}</li>`).join('')}${files.length > 8 ? `<li>e mais ${files.length - 8}</li>` : ''}</ul><p class="s">Dá para recuperar pela Lixeira. O espaço só é liberado quando ela for esvaziada.</p>`, 'Enviar para a Lixeira'))) return;
+  P.busy = true; keep(paint);
+  const r = await window.api.space.trashDupes(files.map(x => x.id)); P.busy = false;
+  if (r.error) P.error = r.error;
+  else {
+    P.dupes.groups = r.groups; P.dpick.clear();
+    const gone = new Set(files.filter(x => r.done.includes(x.id)).map(x => x.rel));
+    P.res.big = P.res.big.filter(x => !gone.has(x.rel));
+    toast(`${r.done.length} cópia(s) na Lixeira${r.failed.length ? `; ${r.failed.length} ficaram` : ''}.`);
+    if (r.failed.length) P.error = `Continuam no lugar: ${r.failed.slice(0, 4).join('; ')}`;
+  }
+  await refreshDrives(); keep(paint);
+}
+
 function results() {
   const r = P.res; if (!r) return '<p class="muted-note">Escolha uma unidade e clique em Analisar. A análise só lê nomes, tamanhos e datas; não abre o conteúdo dos arquivos e não altera nada.</p>';
   const others = r.big.filter(f => !f.trash);
   return `${r.advice.length ? `<div class="panel sp-block"><div class="panel-h"><h3>Vale saber</h3></div>${r.advice.map(a => `<div class="sp-row"><div><b>${esc(a.title)}</b><small>${esc(a.text)}</small></div>${a.bytes ? `<strong>${fmtBytes(a.bytes)}</strong>` : ''}${a.settings ? `<button class="btn small" data-settings="${esc(a.settings)}">Abrir configurações</button>` : ''}</div>`).join('')}</div>` : ''}
-    ${aiPanel()}${safePanel(r)}${yoursPanel(r)}${foldersPanel(r)}
+    ${aiPanel()}${safePanel(r)}${yoursPanel(r)}${dupesPanel()}${foldersPanel(r)}
     ${others.length ? `<details class="panel sp-block sp-others"><summary><b>Outros arquivos grandes</b> <span class="s">${others.length}, só para você saber: o app não apaga estes</span></summary><p class="s">São do Windows, de programas, jogos ou de um tipo que não dá para apagar com segurança. Programa e jogo se removem pelo desinstalador ou pela loja.</p>${others.slice(0, 60).map(f => fileRow(f, false)).join('')}</details>` : ''}`;
 }
 
@@ -79,7 +119,7 @@ function paint() {
 async function scan() {
   if (P.scanning) return;
   if (P.writing) window.api.space.aiStop();
-  Object.assign(P, { scanning: true, progress: null, res: null, error: '', ai: {}, writing: null }); P.pick.clear(); P.open.clear(); paint();
+  Object.assign(P, { scanning: true, progress: null, res: null, error: '', ai: {}, writing: null, dupes: null, finding: null }); P.pick.clear(); P.dpick.clear(); P.open.clear(); paint();
   const r = await window.api.space.scan(P.letter); P.scanning = false;
   if (r.error) P.error = r.error;
   else { P.res = r; P.safe = new Set(r.safe.filter(s => !OFF_BY_DEFAULT.has(s.id)).map(s => s.id)); }
@@ -113,17 +153,22 @@ async function trash() {
 
 function click(e) {
   const b = e.target.closest('button'); if (!b || !root.contains(b)) return;
-  const { a, drive, open, folder, settings, what } = b.dataset;
+  const { a, drive, open, folder, settings, what, dopen } = b.dataset;
+  if (dopen !== undefined) return window.api.space.reveal({ dupe: Number(dopen) });
+  if (a === 'dupes') return findDupes(); if (a === 'dup-trash') return trashDupes();
+  if (a === 'dup-auto') { P.dpick = new Set(P.dupes.groups.slice(0, 80).flatMap(g => g.files.slice(1).map(x => x.id))); return keep(paint); }
+  if (a === 'dup-none') { P.dpick.clear(); return keep(paint); }
   if (what !== undefined) { e.preventDefault(); return explain('folder', what); }
   if (a === 'ai') return explain('report'); if (a === 'ai-stop') return window.api.space.aiStop();
-  if (drive) { P.letter = drive; if (P.res?.letter !== drive) { P.res = null; P.pick.clear(); P.ai = {}; P.open.clear(); } P.error = ''; return paint(); }
+  if (drive) { P.letter = drive; if (P.finding) return; if (P.res?.letter !== drive) { P.res = null; P.pick.clear(); P.ai = {}; P.open.clear(); P.dupes = null; P.dpick.clear(); } P.error = ''; return paint(); }
   if (open !== undefined) return window.api.space.reveal({ file: Number(open) });
   if (folder !== undefined) { e.preventDefault(); return window.api.space.reveal({ folder }); }
   if (settings) return window.api.openSettings(settings);
   if (a === 'scan') scan(); else if (a === 'cancel') window.api.space.cancel(); else if (a === 'clean') clean(); else if (a === 'trash') trash();
 }
 function change(e) {
-  const { safe, file } = e.target.dataset;
+  const { safe, file, dup } = e.target.dataset;
+  if (dup !== undefined) { e.target.checked ? P.dpick.add(Number(dup)) : P.dpick.delete(Number(dup)); return keep(paint); }
   if (safe) { e.target.checked ? P.safe.add(safe) : P.safe.delete(safe); } else if (file !== undefined) { e.target.checked ? P.pick.add(Number(file)) : P.pick.delete(Number(file)); } else return;
   keep(paint);
 }
@@ -133,11 +178,13 @@ window.api.space.onToken(({ id, t }) => {
   a.text += t; const box = root?.isConnected && document.getElementById(`sp-ai-${id}`); if (box) box.innerHTML = aiBody(a);
 });
 window.api.space.onProgress(p => {
+  if (p.stage) { if (P.finding) { P.finding = p; const n = root && $('#sp-dup-now', root); if (n) n.textContent = dupNow(p); } return; }
   P.progress = p; if (!root?.isConnected || !P.scanning) return;
   const c = $('#sp-count', root), d = $('#sp-dir', root); if (c) c.textContent = `${p.files.toLocaleString('pt-BR')} arquivos · ${fmtBytes(p.bytes)}`; if (d) d.textContent = p.dir;
 });
 
 Pages.space = {
+  state: P,
   title: 'Espaço em disco', icon: 'clean',
   render(r, params = {}) {
     const first = root !== r; root = r;

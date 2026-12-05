@@ -1,5 +1,15 @@
 [
   {
+    "versao": "5.23.0",
+    "data": "2026-12-05",
+    "titulo": "Pedir ajuda ficou mais claro",
+    "itens": [
+      "**Discord no topo:** o nosso servidor agora abre pelo ícone ao lado do botão de tema, e o rodapé do menu ficou mais limpo.",
+      "**Reportar problema** explica o que vai acontecer antes de você copiar: o app monta o texto e **quem envia é você**.",
+      "Depois de copiar, uma janela mostra o passo a passo no Discord, até marcar o tópico como Resolvido."
+    ]
+  },
+  {
     "versao": "5.22.0",
     "data": "2026-12-04",
     "titulo": "Comunidade e relatório de problema",

@@ -75,16 +75,19 @@ const FEATURES = [
 ];
 // relatório para o suporte: a pessoa lê e edita antes; o app copia e abre o Discord, quem cola e envia é ela
 async function reportProblem() {
-  const asked = confirmModal('Reportar um problema', `<label class="rp-label">O que aconteceu?<textarea id="rp-what" class="inp rp-box" rows="3" maxlength="400" placeholder="O que você fez, o que esperava e o que apareceu"></textarea></label>
-    <label class="rp-label">Dados que vão junto <small>(pode apagar o que quiser)</small><textarea id="rp-data" class="inp rp-box rp-data" rows="10" maxlength="1550" readonly>Lendo o seu PC e o log…</textarea></label>
-    <p class="s">Nomes, caminhos de pasta, e-mail e IP são retirados. O app não envia nada: ao confirmar, o texto é copiado e o Discord abre; cole com Ctrl+V no fórum <b>suporte</b>.</p>`, 'Copiar e abrir o Discord');
+  const asked = confirmModal('Reportar um problema', `<p>Peça ajuda no nosso Discord. O app monta o texto; <b>quem envia é você</b>.</p>
+    <ol class="rp-steps"><li><b>Aqui:</b> conte o problema e confira os dados.</li><li><b>Copiar:</b> o botão abaixo copia tudo e abre o Discord.</li><li><b>No Discord:</b> cole no fórum <b>suporte</b> e publique.</li></ol>
+    <label class="rp-label">O que aconteceu?<textarea id="rp-what" class="inp rp-box" rows="3" maxlength="400" placeholder="O que você fez, o que esperava e o que apareceu"></textarea></label>
+    <label class="rp-label">Dados que vão junto <small>(pode apagar o que quiser)</small><textarea id="rp-data" class="inp rp-box rp-data" rows="7" maxlength="1550" readonly>Lendo o seu PC e o log…</textarea></label>
+    <p class="s">Nomes, caminhos de pasta, e-mail e IP são retirados. O app não envia nada sozinho.</p>`, 'Copiar e abrir o Discord');
   const box = $('#rp-data'), what = $('#rp-what'), ok = $('#mOk');
   ok.disabled = true; what.focus();
   window.api.report.draft().catch(() => 'Não consegui ler os dados do PC.').then(t => { if (!box.isConnected) return; box.value = t; box.readOnly = false; ok.disabled = false; });
   const send = await asked; ok.disabled = false;
   if (!send) return;
   await window.api.report.send(`O que aconteceu: ${what.value.trim() || '(escreva aqui)'}\n\n${box.value}`);
-  toast('Relatório copiado. Cole com Ctrl+V no fórum suporte.');
+  // fica na tela enquanto a pessoa está no Discord: um aviso rápido sumiria antes de ela chegar lá
+  await confirmModal('Texto copiado. Agora, no Discord:', `<ol class="rp-steps"><li>Na primeira vez, aceite o convite para entrar no servidor.</li><li>Abra o fórum <b>suporte</b> e clique em <b>Nova postagem</b>.</li><li>Escreva um título curto, como “Tela azul ao abrir o jogo”.</li><li>Clique na caixa de mensagem, aperte <b>Ctrl+V</b> e publique.</li><li>Quando resolver, reaja com ✅ na resposta que resolveu e marque a etiqueta <b>Resolvido</b>.</li></ol>`, 'Entendi', true);
 }
 
 // boas-vindas: na primeira abertura, e de novo ao clicar no nome

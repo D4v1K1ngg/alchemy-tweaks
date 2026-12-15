@@ -98,4 +98,9 @@ function pickDevice(listing) {
   return (dedicated.length ? dedicated : found).sort((a, b) => b.mib - a.mib)[0]?.id || null;
 }
 
-module.exports = { remind, risky, fixText, tagged, view, system, history, fits, pickDevice };
+// argumentos do llama-server. O acelerador (o "drafter" do Gemma 4, um modelo pequeno do Google que sugere as próximas
+// palavras e o principal confirma) entra só quando o arquivo está baixado; sem ele o servidor sobe como sempre.
+const serverArgs = (model, device, draft = '') => ['-m', model, '--device', device, '-ngl', '999', '-c', '12288', '--parallel', '1', '--jinja',
+  ...(draft ? ['--spec-type', 'draft-mtp', '--model-draft', draft] : [])];
+
+module.exports = { serverArgs, remind, risky, fixText, tagged, view, system, history, fits, pickDevice };

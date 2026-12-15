@@ -1,5 +1,15 @@
 [
   {
+    "versao": "5.24.0",
+    "data": "2026-12-15",
+    "titulo": "IA mais rápida: aceleração no Gemma 4 E4B e 12B",
+    "itens": [
+      "**Aceleração das respostas:** os dois modelos agora podem usar um modelo auxiliar do Google (78 MB no E4B, 465 MB no 12B) que sugere as próximas palavras. Nos nossos testes as respostas ficaram de **20% a 44% mais rápidas**.",
+      "Novas instalações baixam o auxiliar junto. Quem já tem o modelo vê o botão **Acelerar**, no botão Modelos da tela IA, e **nada é baixado sem o seu clique**.",
+      "O arquivo é conferido por tamanho e assinatura antes de usar. Se o computador não aguentar a aceleração, o app liga o modelo sem ela, sozinho."
+    ]
+  },
+  {
     "versao": "5.23.0",
     "data": "2026-12-05",
     "titulo": "Pedir ajuda ficou mais claro",

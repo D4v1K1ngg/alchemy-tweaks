@@ -126,13 +126,19 @@ function composer(ph, label) {
       <button class="link" data-a="models">Modelos</button></div>` : ''}</div>`;
 }
 
+// modelo instalado sem o acelerador (instalações antigas ou download que falhou): um clique baixa o arquivo pequeno
+const boost = list => {
+  const off = list.filter(m => m.accel && !m.accel.installed);
+  return off.length ? `<p class="s">Acelerar baixa um modelo auxiliar do Google que sugere as próximas palavras: as respostas saem mais rápidas (de 20% a 40% nos nossos testes).</p><div class="btnrow">${off.map(m => `<button class="btn small" data-install="${m.key}">Acelerar ${esc(m.name)} (+${Math.round(m.accel.size / 1e6)} MB)</button>`).join('')}</div>` : '';
+};
+
 function chatView() {
   const list = have();
   if (list.length) {
     if (!list.some(m => m.key === C.key)) C.key = (list.find(m => !m.experimental) || list[0]).key;
     const talk = C.msgs.map((m, i) => m.role === 'user' ? `<div class="cs-msg user">${esc(m.content)}</div>` : `<div class="cs-reply"><div class="cs-avatar">${SPARK}</div><div class="cs-ans">${factsBox(m)}<div class="cs-msg assistant">${m.content ? answer(m) : '<span class="cs-dots" aria-label="Preparando a resposta"><i></i><i></i><i></i></span>'}</div>${m.done ? actionsBox(m, i) : ''}${communityBox(m)}${m.done && !m.direct ? stamp(m) : ''}</div></div>`).join('');
     const testing = C.testing ? `<div class="cs-card"><b>${esc(C.testing.label)}…</b><p class="s">Aguarde; ao terminar, a IA comenta o resultado.</p></div>` : '';
-    const manage = C.models ? `<div class="cs-card"><b>Modelos instalados</b><div class="btnrow">${list.map(m => `<button class="btn small" data-remove="${m.key}">Remover ${esc(m.name)}</button>`).join('')}</div></div>${installBox()}` : C.d.chat.installing ? installBox() : '';
+    const manage = C.models ? `<div class="cs-card"><b>Modelos instalados</b><div class="btnrow">${list.map(m => `<button class="btn small" data-remove="${m.key}">Remover ${esc(m.name)}</button>`).join('')}</div>${boost(list)}</div>${installBox()}` : C.d.chat.installing ? installBox() : '';
     return `${C.msgs.length ? `<div class="cs-chat">${talk}</div>` : hero(true)}${testing}${manage}${composer(C.msgs.length ? 'Responda ou pergunte outra coisa…' : 'Pergunte sobre o seu PC…', 'Enviar')}`;
   }
   if (C.d.search.installed) return `${hero(false)}${C.hits ? `<p class="s cs-center">Isto é o que o diagnóstico mediu de mais próximo. Nenhum texto foi gerado.</p><div class="cs-list">${C.hits.map(t => items().find(i => i.tag === t)).filter(Boolean).map(card).join('')}</div>` : ''}${installBox()}${composer('ex: meu SSD está morrendo?', C.busy ? 'Procurando…' : 'Procurar')}`;

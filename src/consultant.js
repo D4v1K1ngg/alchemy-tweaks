@@ -8,11 +8,17 @@ const comp = require('./component');
 
 const RUNTIME = { file: 'llama-b12839-bin-win-vulkan-x64.zip', size: 39357348, sha256: '679b335cbf2cc54eae058153b45ef72339c7220bd3569fb0d04e543d16d89cd3',
   url: 'https://github.com/ggml-org/llama.cpp/releases/download/b12839/llama-b12839-bin-win-vulkan-x64.zip' };
+// `draft`: o acelerador de cada modelo (04-15/12: no E4B, na RTX 5070 Ti, a escrita foi de 166 para 215 tok/s). Opcional:
+// sem ele o modelo funciona igual. Arquivos fixados por versão e conferidos por tamanho e SHA-256, como o resto.
 const MODELS = {
   e4b: { name: 'Gemma 4 E4B', minGB: 5.8, experimental: true, file: 'gemma-4-E4B_q4_0-it.gguf', size: 5154941280, sha256: '676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee',
-    url: 'https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B_q4_0-it.gguf' },
+    url: 'https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B_q4_0-it.gguf',
+    draft: { file: 'gemma-4-E4B-it-qat-acelerador.gguf', size: 77519840, sha256: '84ca182406d4fb7418f373de0a23d062fd1623d61a114609a7b3213552cda2aa',
+      url: 'https://huggingface.co/mradermacher/gemma-4-E4B-it-qat-q4_0-unquantized-assistant-GGUF/resolve/7f60c599fde29bbb2c0ee17a7074ee9260e57d70/gemma-4-E4B-it-qat-q4_0-unquantized-assistant.Q4_K_M.gguf' } },
   '12b': { name: 'Gemma 4 12B', minGB: 11.5, file: 'gemma-4-12b-it-qat-q4_0.gguf', size: 6975879296, sha256: '93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b',
-    url: 'https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/resolve/29d097773436b69ff9feafd636ab4cf873786537/gemma-4-12b-it-qat-q4_0.gguf' },
+    url: 'https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf/resolve/29d097773436b69ff9feafd636ab4cf873786537/gemma-4-12b-it-qat-q4_0.gguf',
+    draft: { file: 'gemma-4-12B-it-qat-acelerador.gguf', size: 465127040, sha256: '13331068b6af643c3dc75e619373b674c1f75a1958e7c82e2020d96a17c63809',
+      url: 'https://huggingface.co/Janvitos/gemma-4-12B-it-qat-assistant-MTP-Q8_0-GGUF/resolve/f5fdc2cdfa1a1257cf6d979fb17f1c94f9852ec4/gemma-4-12B-it-qat-assistant-MTP-Q8_0.gguf' } },
 };
 const IDLE_MS = 5 * 60e3;
 
@@ -25,12 +31,14 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
   const bin = path.join(dir, 'llama-gpu'), exe = path.join(bin, 'llama-server.exe');
   const modelPath = k => path.join(dir, MODELS[k].file);
   const installed = k => fs.existsSync(exe) && fs.existsSync(modelPath(k)) && fs.statSync(modelPath(k)).size === MODELS[k].size;
+  const draftPath = k => path.join(dir, MODELS[k].draft.file);
+  const hasDraft = k => fs.existsSync(draftPath(k)) && fs.statSync(draftPath(k)).size === MODELS[k].draft.size;
   let job = null, server = null, starting = null, idle = null, abort = null, gpu = null;
 
   async function status() {
     gpu ||= await gpuInfo();
     return { gpu, installing: job?.key || null,
-      models: Object.entries(MODELS).map(([key, m]) => ({ key, name: m.name, experimental: !!m.experimental, minGB: m.minGB, size: m.size + (fs.existsSync(exe) ? 0 : RUNTIME.size), installed: installed(key), fits: core.fits(gpu.gb, m.minGB) })) };
+      models: Object.entries(MODELS).map(([key, m]) => ({ key, name: m.name, experimental: !!m.experimental, minGB: m.minGB, size: m.size + (fs.existsSync(exe) ? 0 : RUNTIME.size), installed: installed(key), fits: core.fits(gpu.gb, m.minGB), accel: { size: m.draft.size, installed: hasDraft(key) } })) };
   }
 
   async function install(key) {
@@ -39,8 +47,12 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
     if (!core.fits((gpu ||= await gpuInfo()).gb, MODELS[key].minGB)) return { error: 'A placa de vídeo deste PC não atende a este modelo.' };
     job = Object.assign(new AbortController(), { key }); const me = job;
     try {
+      const had = installed(key);   // já instalado = a pessoa pediu só o acelerador
       log('INFO', `Consultor: baixando ${MODELS[key].name}`);
-      await comp.install([{ ...RUNTIME, to: bin, has: exe }, { ...MODELS[key], has: installed(key) ? modelPath(key) : null }], dir, { onProgress, signal: me.signal });
+      await comp.install([{ ...RUNTIME, to: bin, has: exe }, { ...MODELS[key], has: had ? modelPath(key) : null }], dir, { onProgress, signal: me.signal });
+      // o acelerador é opcional: se o download falhar numa instalação nova, o modelo já está pronto e o botão Acelerar tenta de novo
+      try { await comp.install([{ ...MODELS[key].draft, has: hasDraft(key) ? draftPath(key) : null }], dir, { onProgress, signal: me.signal }); }
+      catch (e) { if (had || me.signal.aborted) throw e; log('WARN', `Consultor: acelerador não baixou (${comp.message(e, me.signal)})`); }
       log('OK', `Consultor instalado: ${MODELS[key].name}`); return { ok: true };
     } catch (e) { const msg = comp.message(e, me.signal); log('WARN', `Consultor: ${msg}`); return { error: msg }; }
     finally { job = null; }
@@ -49,7 +61,7 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
   function unload() { clearTimeout(idle); abort?.abort(); if (server) { try { server.child.kill(); } catch {} server = null; } }
   function remove(key) {
     if (job?.key === key) job.abort(); unload();
-    if (MODELS[key]) fs.rmSync(modelPath(key), { force: true, maxRetries: 10, retryDelay: 200 });
+    if (MODELS[key]) for (const f of [modelPath(key), draftPath(key)]) fs.rmSync(f, { force: true, maxRetries: 10, retryDelay: 200 });
     if (!Object.keys(MODELS).some(installed)) fs.rmSync(bin, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     try { fs.rmdirSync(dir); } catch {}
     log('INFO', 'Consultor: modelo removido'); return status();
@@ -62,8 +74,11 @@ function createConsultant({ dir, log, onProgress, onToken, busy }) {
       const listing = await new Promise(res => execFile(exe, ['--list-devices'], { windowsHide: true }, (_e, o, er) => res(`${o}\n${er}`)));
       const device = core.pickDevice(listing);
       if (!device) throw new Error('Nenhuma placa de vídeo compatível com Vulkan foi encontrada. Atualize o driver.');
-      const s = await comp.serve(exe, ['-m', modelPath(key), '--device', device, '-ngl', '999', '-c', '12288', '--parallel', '1', '--jinja'], { seconds: 180, onExit: c => { if (server?.child === c) server = null; } });
-      return (server = { ...s, key });
+      const up = draft => comp.serve(exe, core.serverArgs(modelPath(key), device, draft), { seconds: 180, onExit: c => { if (server?.child === c) server = null; } });
+      let s;
+      // com o acelerador; se o servidor não subir assim (pouca memória da placa, arquivo ruim), tenta sem ele
+      if (hasDraft(key)) s = await up(draftPath(key)).catch(e => { log('WARN', `Consultor: sem o acelerador (${e.message})`); return null; });
+      return (server = { ...(s || await up('')), key });
     })().finally(() => (starting = null)));
   }
 

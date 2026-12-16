@@ -4,7 +4,7 @@ const NAMES = {
   '01': ['Prioridade de GPU e CPU no perfil de jogos (MMCSS)'], '02': ['Desativar SysMain (SuperFetch)'], '03': ['SysMain manual e sem Prefetch'],
   '04': ['Limite de núcleos no boot (numproc)', 'Grava ValueMax=0 no core parking e numproc no boot; apesar da intenção original, não mantém núcleos ativos'],
   '05': ['Bloquear apps em segundo plano'], '06': ['Plano Desempenho Máximo e sem Power Throttling', 'Ativa o plano de energia Desempenho Máximo e desliga a limitação de energia dos processos'],
-  '07': ['Prioridade ao programa em foco', 'Muda a divisão de tempo da CPU (Win32PrioritySeparation=38) a favor do programa em foco'], '08': ['Prioridade alta para o DWM (janelas do Windows)'], '09': ['Desativar gravação do Xbox e ligar Modo de Jogo'],
+  '07': ['Prioridade ao programa em foco', 'Muda a divisão de tempo da CPU (Win32PrioritySeparation=38 decimal, que o Regedit mostra como 26 em hexadecimal; o padrão do Windows é 2) a favor do programa em foco'], '08': ['Prioridade alta para o DWM (janelas do Windows)'], '09': ['Desativar gravação do Xbox e ligar Modo de Jogo'],
   '10': ['Menos CPU reservada ao segundo plano'], '11': ['Desativar aceleração do mouse'], '12': ['Desativar MPO (OverlayTestMode)'],
   '13': ['Ligar agendamento de GPU por hardware (HAGS)', 'Liga o HAGS (HwSchMode=2) e a preempção da GPU; requer reiniciar'],
   '14': ['Mais tolerância antes de reiniciar a GPU (TDR)', 'Aumenta para 10 s o tempo que o Windows espera uma GPU travada antes de reiniciar o driver'],

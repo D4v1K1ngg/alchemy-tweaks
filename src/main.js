@@ -439,7 +439,9 @@ async function appData() {
 ipcMain.handle('cs:ask', async (_e, a) => {
   const r = lastReport(); if (!r) return { error: 'Faça o diagnóstico primeiro.' };
   const questions = (Array.isArray(a.messages) ? a.messages : []).filter(m => m?.role === 'user').map(m => String(m.content).slice(0, 500)).slice(-2);
-  const last = questions.at(-1) || '', direct = guide.direct(last);
+  const last = questions.at(-1) || '';
+  if (a.web || require('./web-search').wantsWeb(last)) return webAnswer(a.key, a.messages);
+  const direct = guide.direct(last);
   const offer = (answer, list) => guide.proposals(last, answer, { tweaks: engine.tweaks, applied: readApplied(), undoOf, actions: list });
   if (direct) return { ...direct, direct: true, proposals: offer(direct.text, direct.actions) };   // "onde fica" e "faça o teste": responde o código, na hora
   const rank = assistant().status().installed ? async (q, docs, n) => (await assistant().related(q, docs, n)).tags : null;
@@ -453,10 +455,30 @@ ipcMain.handle('cs:ask', async (_e, a) => {
   const all = [...(sheet ? [{ tag: 'S1', title: 'Ficha do PC', text: sheet }] : []), ...extra, ...articles.map(({ tag, title, text }) => ({ tag, title, text }))];
   const res = await consultant().ask(a.key, r, a.messages, { extra: all, facts, owner: readProfile()?.name });
   // pergunta sobre um problema: no fim, a oferta de procurar na comunidade (o require fica logo abaixo)
-  const ask = community.isProblem(last) ? [{ kind: 'community', ask: last }] : [];
+  const problem = community.isProblem(last);
+  const ask = [...(problem ? [{ kind: 'community', ask: last }] : []), ...(require('./web-search').shouldOffer(last, articles.length, problem) ? [{ kind: 'web', ask: last }] : [])];
   return res.error ? res : { ...res, facts, actions: guide.actions(last), proposals: [...offer(res.text || '', guide.actions(last)) || [], ...ask], sources: [...(sheet ? [{ tag: 'S1', title: 'Ficha do PC', go: ['hardware'] }] : []), ...extra.map(({ tag, title, go }) => ({ tag, title, go })), ...articles.map(({ tag, title, source }) => ({ tag, title, kb: true, source }))] };
 });
 ipcMain.handle('cs:stop', () => consultant().stop());
+// busca na web: interruptor ligado ou pedido explícito. A IA monta as consultas só com o que a pessoa escreveu; saem do PC
+// só elas (limpas de nome, caminho e IP) e aparecem na resposta
+async function webAnswer(key, history) {
+  const web = require('./web-search'), { net } = require('electron');
+  const clean = s => report.sanitize(s, personNames()).replace(/\s+/g, ' ').trim();
+  const turns = (Array.isArray(history) ? history : []).filter(m => m?.role === 'user').map(m => clean(m.content).slice(0, 300)).slice(-4);
+  if (!turns.at(-1)) return { error: 'Escreva o que pesquisar.' };
+  const plan = await consultant().complete(key, web.planMessages(turns), () => {}, 160, 0);
+  if (plan.error || plan.stopped) return plan.error ? plan : { text: '', stopped: true };
+  let queries = web.parseQueries(plan.text).map(clean).filter(Boolean);
+  if (!queries.length) queries = [turns.at(-1).slice(0, 200)];
+  const rank = assistant().status().installed ? async (q, docs, n) => (await assistant().related(q, docs, n)).tags : null;
+  const found = await web.research(queries, { rank, searcher: (url, o) => net.fetch(url, o) });
+  if (found.error) { log('WARN', `IA: busca na web falhou (${found.error})`); return found; }
+  const res = await consultant().complete(key, web.messages(turns, found.passages), t => win?.webContents.send('cs:token', t), 1100, 0.3);
+  return res.error ? res : { ...res, sources: found.sources, web: true, searched: queries };
+}
+// abre só os endereços que a própria busca devolveria (http/https públicos)
+ipcMain.handle('web:open', (_e, url) => { const x = require('./web-search').webUrl(String(url)); return x ? shell.openExternal(x.href).then(() => true) : false; });
 // soluções da comunidade: só no clique em Sim; baixa o arquivo publicado e procura aqui no PC
 const community = require('./community');
 ipcMain.handle('community:search', async (_e, q) => {

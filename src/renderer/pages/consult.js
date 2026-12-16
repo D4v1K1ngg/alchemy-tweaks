@@ -1,7 +1,7 @@
 // Tela IA (antigo Consultor): a conversa com a IA é o centro da tela; as pendências do diagnóstico ficam numa segunda visão.
 // Com um modelo instalado há conversa; só com o assistente, a busca mostra as medições relacionadas (sem texto gerado).
 (() => {
-const C = { d: null, chatId: null, saved: [], openedAt: null, msgs: [], key: null, q: '', busy: false, error: '', hits: null, pct: 0, at: null, view: 'chat', focus: null, models: false };
+const C = { d: null, chatId: null, saved: [], openedAt: null, msgs: [], key: null, q: '', busy: false, error: '', hits: null, pct: 0, at: null, view: 'chat', focus: null, models: false, web: false };
 let root;
 const SEV = { critical: ['r-alto', 'Crítico', 'Críticas'], warn: ['r-exp', 'Atenção', 'Pedem atenção'], info: ['applied', 'Informação', 'Vale saber'], ok: ['r-baixo', 'Ok', 'Está bem'] };
 const SPARK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 6.3L20.5 10.5l-6.3 2.2L12 19l-2.2-6.3L3.500 10.500l6.300-2.200zM19 15l.9 2.6 2.600.9-2.600.9L19 22l-.9-2.6-2.600-.9 2.600-.9z"/></svg>';
@@ -25,6 +25,7 @@ const actionsBox = (m, i) => { const l = (m.actions || []).map((a, k) => ({ a, k
 // cartões "Deseja que eu…?": nada acontece sem o clique em Sim
 const RISK_NAME = { 'BAIXO RISCO': 'Risco baixo', MODERADO: 'Risco moderado' };
 function askText(p) {
+  if (p.kind === 'web') return ['Quer que eu procure na web?', 'O assunto da sua pergunta vai para o buscador DuckDuckGo. As medições do PC não são enviadas.'];
   if (p.kind === 'community') return ['Quer que eu procure soluções da comunidade?', 'São escritas por outros usuários, sem verificação nossa, e podem não servir para o seu PC. Precisa de internet; a sua pergunta não é enviada.'];
   const t = p.id && S.tweaks.find(x => x.id === p.id);
   if (p.kind === 'apply') return [`Deseja que eu aplique o ajuste #${p.id} ${t.nome}?`, `${RISK_NAME[t.risk] || t.risk} · ${t.riskMsg} Antes, o app cria um ponto de restauração e guarda o valor atual${t.undo === 'previous' ? ' para você desfazer' : ' (a volta é parcial)'}.${/reiniciar/i.test(`${t.desc} ${t.riskMsg}`) ? ' Só vale depois de reiniciar.' : ''}`];
@@ -33,7 +34,7 @@ function askText(p) {
   if (p.kind === 'diag') return ['Deseja que eu faça um diagnóstico agora?', 'Cerca de 30 segundos, só leitura: nada é alterado.'];
   return [`Deseja que eu rode: ${p.label.toLowerCase()}?`, p.info];
 }
-const DONE = { community: 'Procurei', view: 'Aberto', apply: 'Aplicado', revert: 'Revertido', diag: 'Diagnóstico feito', test: 'Teste feito' };
+const DONE = { web: 'Pesquisei', community: 'Procurei', view: 'Aberto', apply: 'Aplicado', revert: 'Revertido', diag: 'Diagnóstico feito', test: 'Teste feito' };
 function asksBox(m, i) {
   return (m.proposals || []).map((p, k) => {
     if (p.id && !S.tweaks.some(t => t.id === p.id)) return '';
@@ -45,6 +46,7 @@ function asksBox(m, i) {
 async function accept(m, p) {
   if (C.busy || p.state) return;
   C.error = '';
+  if (p.kind === 'web') { p.state = 'done'; return send(`Pesquise na web: ${p.ask}`); }
   if (p.kind === 'community') {
     C.busy = true; draw();
     const r = await window.api.communitySearch(p.ask); C.busy = false;
@@ -80,7 +82,9 @@ const fixLabel = f => ({ nav: 'Abrir a tela', tweak: 'Ver ajuste', open: 'Abrir 
 const answer = m => mdLite(m.content, new Set([...items().map(i => i.tag), ...(m.sources || []).map(s => s.tag)]));
 // artigos da base técnica que a IA recebeu para esta resposta, com a fonte
 const baseBox = m => { const l = (m.sources || []).filter(s => s.kb); return l.length ? `<div class="cs-base">Base técnica consultada: ${l.map(s => `<button class="cs-cite" data-cite="${s.tag}" title="${esc(s.source || 'Orientação geral, sem fonte conferida')}">${s.tag}</button> ${esc(s.title)}${s.source ? ` <a data-source="${s.tag}" href="#">${esc(new URL(s.source).hostname.replace(/^www\./, ''))}</a>` : ''}`).join(' · ')}</div>` : ''; };
-const stamp = m => `${m.risky ? '<div class="cs-risk">Atenção: esta resposta fala em mexer em proteção, registro ou voltagem. Não siga sem confirmar em uma fonte confiável.</div>' : ''}${baseBox(m)}`;
+// fontes da busca na web: título e site, abrem no navegador
+const webBox = m => { const l = (m.sources || []).filter(s => s.web); return l.length ? `<div class="cs-base">${m.searched?.length ? `Pesquisei: ${m.searched.map(esc).join(' · ')}<br>` : ''}Páginas podem estar desatualizadas: em versão, driver ou preço, confira a data na fonte.<br>Fontes na web: ${l.map(s => `<button class="cs-cite" data-cite="${s.tag}">${s.tag}</button> ${esc(s.title)} <a data-web="${esc(s.url)}" href="#">${esc(new URL(s.url).hostname.replace(/^www\./, ''))}</a>`).join(' · ')}</div>` : ''; };
+const stamp = m => `${m.risky ? '<div class="cs-risk">Atenção: esta resposta fala em mexer em proteção, registro ou voltagem. Não siga sem confirmar em uma fonte confiável.</div>' : ''}${baseBox(m)}${webBox(m)}`;
 
 // texto original dos usuários, separado da resposta: sem botões, e não volta para a IA como fato
 const communityBox = m => {
@@ -119,7 +123,8 @@ function hero(chat) {
 function composer(ph, label) {
   const list = have();
   return `<div class="cs-bar">${C.error ? `<div class="notice err">${esc(C.error)}</div>` : ''}
-    <form class="cs-form" id="cs-form"><input id="cs-q" maxlength="500" autocomplete="off" placeholder="${ph}" value="${esc(C.q)}" aria-label="Pergunta" ${C.busy ? 'disabled' : ''}>
+    <form class="cs-form" id="cs-form"><input id="cs-q" maxlength="500" autocomplete="off" placeholder="${C.web ? 'Pesquisar na web…' : ph}" value="${esc(C.q)}" aria-label="Pergunta" ${C.busy ? 'disabled' : ''}>
+      ${list.length ? `<button type="button" class="cs-web${C.web ? ' on' : ''}" data-a="web" role="switch" aria-checked="${C.web}" title="Ligado, a IA pesquisa na internet antes de responder. O assunto da pergunta vai para o DuckDuckGo; as medições do PC não." ${C.busy ? 'disabled' : ''}>Web<span class="switch${C.web ? ' on' : ''}" aria-hidden="true"></span></button>` : ''}
       ${C.busy && list.length && (!C.testing || STOPS[C.testing.test]) ? '<button type="button" class="btn" data-a="stop">Parar</button>' : `<button class="btn primary" ${C.busy ? 'disabled' : ''}>${label}</button>`}</form>
     ${list.length ? `<div class="cs-meta"><span>Conteúdo gerado por IA: pode ter erros, e não os assumimos.</span>
       ${list.length > 1 ? `<select id="cs-model" class="select" aria-label="Modelo" ${C.busy ? 'disabled' : ''}>${list.map(m => `<option value="${m.key}" ${m.key === C.key ? 'selected' : ''}>${esc(m.name)}${m.experimental ? ' · experimental' : ''}</option>`).join('')}</select>` : `<span>${esc(list[0].name)}${list[0].experimental ? ' · experimental' : ''}</span>`}
@@ -136,7 +141,7 @@ function chatView() {
   const list = have();
   if (list.length) {
     if (!list.some(m => m.key === C.key)) C.key = (list.find(m => !m.experimental) || list[0]).key;
-    const talk = C.msgs.map((m, i) => m.role === 'user' ? `<div class="cs-msg user">${esc(m.content)}</div>` : `<div class="cs-reply"><div class="cs-avatar">${SPARK}</div><div class="cs-ans">${factsBox(m)}<div class="cs-msg assistant">${m.content ? answer(m) : '<span class="cs-dots" aria-label="Preparando a resposta"><i></i><i></i><i></i></span>'}</div>${m.done ? actionsBox(m, i) : ''}${communityBox(m)}${m.done && !m.direct ? stamp(m) : ''}</div></div>`).join('');
+    const talk = C.msgs.map((m, i) => m.role === 'user' ? `<div class="cs-msg user">${esc(m.content)}</div>` : `<div class="cs-reply"><div class="cs-avatar">${SPARK}</div><div class="cs-ans">${m.web ? '<span class="badge r-exp">Da web · não verificado</span>' : ''}${factsBox(m)}<div class="cs-msg assistant">${m.content ? answer(m) : '<span class="cs-dots" aria-label="Preparando a resposta"><i></i><i></i><i></i></span>'}</div>${m.done ? actionsBox(m, i) : ''}${communityBox(m)}${m.done && !m.direct ? stamp(m) : ''}</div></div>`).join('');
     const testing = C.testing ? `<div class="cs-card"><b>${esc(C.testing.label)}…</b><p class="s">Aguarde; ao terminar, a IA comenta o resultado.</p></div>` : '';
     const manage = C.models ? `<div class="cs-card"><b>Modelos instalados</b><div class="btnrow">${list.map(m => `<button class="btn small" data-remove="${m.key}">Remover ${esc(m.name)}</button>`).join('')}</div>${boost(list)}</div>${installBox()}` : C.d.chat.installing ? installBox() : '';
     return `${C.msgs.length ? `<div class="cs-chat">${talk}</div>` : hero(true)}${testing}${manage}${composer(C.msgs.length ? 'Responda ou pergunte outra coisa…' : 'Pergunte sobre o seu PC…', 'Enviar')}`;
@@ -177,7 +182,7 @@ function fresh(list, question) {
 const reset = () => { C.msgs = []; C.chatId = null; C.openedAt = null; C.error = ''; };
 async function persist() {
   const msgs = C.msgs;
-  const id = await window.api.chats.save({ id: C.chatId, messages: msgs.map(m => ({ role: m.role, content: m.content, facts: m.facts, sources: m.sources, proposals: m.proposals, risky: m.risky, direct: m.direct })) });
+  const id = await window.api.chats.save({ id: C.chatId, messages: msgs.map(m => ({ role: m.role, content: m.content, facts: m.facts, sources: m.sources, proposals: m.proposals, risky: m.risky, direct: m.direct, web: m.web, searched: m.searched })) });
   if (id && C.msgs === msgs) C.chatId = id;
 }
 const when = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -204,10 +209,11 @@ async function send(text) {
   if (/^(sim|s|pode|ok|aplica|aplique|quero|pode sim|sim, pode)[.! ]*$/i.test(q) && C.msgs.at(-1)?.proposals?.some(p => !p.state && p.kind !== 'revert')) { C.q = ''; toast('Para confirmar, clique em Sim no cartão acima.'); return draw('end'); }
   const reply = { role: 'assistant', content: '' }, history = [...C.msgs, { role: 'user', content: q }];
   C.msgs = [...history, reply]; C.busy = true; draw('end');
-  const r = await window.api.cs.ask({ key: C.key, messages: history.map(({ role, content }) => ({ role, content })) }); C.busy = false;
+  if (C.web) reply.web = true;
+  const r = await window.api.cs.ask({ key: C.key, web: C.web, messages: history.map(({ role, content }) => ({ role, content })) }); C.busy = false;
   if (!C.msgs.includes(reply)) return draw();
   if (r.direct) Object.assign(reply, { content: r.text, actions: r.actions, proposals: r.proposals, direct: true, done: true });
-  else if (r.error || !r.text) { C.msgs = C.msgs.slice(0, -2); C.q = q; C.error = r.error || ''; } else Object.assign(reply, { content: r.text + (r.stopped ? '\n\n(interrompido)' : ''), facts: r.facts || reply.facts, actions: r.actions, proposals: fresh(r.proposals, q), sources: r.sources, risky: r.risky, done: true });
+  else if (r.error || !r.text) { C.msgs = C.msgs.slice(0, -2); C.q = q; C.error = r.error || ''; } else Object.assign(reply, { content: r.text + (r.stopped ? '\n\n(interrompido)' : ''), facts: r.facts || reply.facts, actions: r.actions, proposals: fresh(r.proposals, q), sources: r.sources, risky: r.risky, web: r.web, searched: r.searched, done: true });
   draw(C.msgs.length > 2 ? 'end' : undefined);
   if (reply.done) persist();
 }
@@ -242,6 +248,7 @@ Pages.consult = {
     r.addEventListener('input', e => { if (e.target.id === 'cs-q') C.q = e.target.value; });
     r.addEventListener('change', e => { if (e.target.id === 'cs-model') { C.key = e.target.value; reset(); draw(); } });
     r.addEventListener('click', async e => {
+      const site = e.target.closest('a[data-web]'); if (site) { e.preventDefault(); return window.api.cs.openWeb(site.dataset.web); }
       const link = e.target.closest('a[data-source]'); if (link) { e.preventDefault(); return window.api.cs.openSource(link.dataset.source); }
       const b = e.target.closest('button'); if (!b) return;
       const { a, fix, install, remove, say, view, cite, explain, act, yes, no, open, del } = b.dataset;
@@ -253,7 +260,7 @@ Pages.consult = {
       if (act) { const [i, k] = act.split(':'), x = C.msgs[i]?.actions?.[k]; if (!x) return; return x.type === 'run' ? runTest(x) : go(x.page, x.params); }
       if (say) return send(say);
       if (view) { C.view = view; C.focus = null; return draw('top'); }
-      if (cite && !/^[PB]/.test(cite)) { const src = C.msgs.flatMap(m => m.sources || []).find(x => x.tag === cite); if (src?.kb) return src.source ? window.api.cs.openSource(cite) : toast('Orientação geral do app, sem fonte externa conferida.'); if (src) go(src.go[0], src.go[1] ? { focus: src.go[1] } : undefined); return; }
+      if (cite && !/^[PB]/.test(cite)) { const src = C.msgs.flatMap(m => m.sources || []).find(x => x.tag === cite); if (src?.web) return window.api.cs.openWeb(src.url); if (src?.kb) return src.source ? window.api.cs.openSource(cite) : toast('Orientação geral do app, sem fonte externa conferida.'); if (src) go(src.go[0], src.go[1] ? { focus: src.go[1] } : undefined); return; }
       if (cite) { const it = items().find(i => i.tag === cite); return go('diag', it?.id ? { focus: it.id } : undefined); }   // a pendência fica no Diagnóstico, não numa segunda lista
       if (explain) { const i = items().find(x => x.tag === explain); return send(`Explique a pendência ${i.tag} (${i.title}) e o que eu devo fazer.`); }
       if (fix) { const f = items().find(i => i.tag === fix).fix; return f.type === 'nav' ? go(f.page, f.letter ? { letter: f.letter } : undefined) : f.type === 'tweak' ? go('tweaks', { focus: f.id }) : window.api.openSettings(f.uri); }
@@ -261,6 +268,7 @@ Pages.consult = {
       if (remove) { if (await confirmModal('Remover modelo?', '<p>Apaga o arquivo baixado. Para usar de novo será preciso baixar outra vez.</p>', 'Remover')) { await window.api.cs.remove(remove); reset(); refresh(); } return; }
       if (a === 'diag') go('diag', { auto: true });
       else if (a === 'home') go('home');
+      else if (a === 'web') { C.web = !C.web; draw(); $('#cs-q', r)?.focus(); }
       else if (a === 'models') { C.models = !C.models; draw('end'); }
       else if (a === 'cancel') window.api.cs.cancel();
       else if (a === 'stop') { if (C.testing) STOPS[C.testing.test]?.(); else window.api.cs.stop(); }

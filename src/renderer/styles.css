@@ -639,8 +639,10 @@ h3 { font-size: 15px; font-weight: 600; }
 .cs-bar .notice { margin-bottom: 8px; }
 .cs-form { display: flex; gap: 8px; padding: 6px; border-radius: 99px; background: var(--card-hi); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .cs-form:focus-within { border-color: var(--gold); }
+
 .cs-form input { flex: 1; min-width: 0; height: 40px; padding: 0 16px; border: 0; background: transparent; outline: none; font-size: 15px; }
 .cs-form .btn { height: 40px; padding: 0 22px; }
+.cs-web { display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; } .cs-web.on { color: var(--gold); }
 .cs-meta { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--muted); } .cs-meta .select { height: 28px; font-size: 12px; } .cs-meta .link { font-size: 12px; }
 .cs-group { margin: 6px 0 0; font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); }
 .cs-list { display: flex; flex-direction: column; gap: 8px; }

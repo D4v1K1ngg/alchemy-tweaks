@@ -1,5 +1,17 @@
 [
   {
+    "versao": "5.25.0",
+    "data": "2026-12-16",
+    "titulo": "A IA agora pesquisa na web",
+    "itens": [
+      "**Interruptor \"Web\"** ao lado do campo de pergunta: ligado, a IA pesquisa na internet antes de responder. Também funciona escrevendo \"pesquisa na web pra mim\".",
+      "**Resposta com fontes:** a IA monta até 3 buscas, lê as páginas e mostra os links, marcada como **\"Da web · não verificado\"**. Sites podem estar desatualizados ou errados.",
+      "**O que sai do seu PC:** só as buscas, montadas com o que você escreveu, e elas aparecem embaixo da resposta. As medições do PC não são enviadas. Desligado, nada muda.",
+      "Para perguntas sobre preço, lançamento ou atualização, a IA oferece a pesquisa sozinha.",
+      "Corrigida a ficha do ajuste #07: o padrão do Windows é **2**, e o ajuste grava 38 (26 em hexadecimal)."
+    ]
+  },
+  {
     "versao": "5.24.0",
     "data": "2026-12-15",
     "titulo": "IA mais rápida: aceleração no Gemma 4 E4B e 12B",
